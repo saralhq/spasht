@@ -1,0 +1,11 @@
+# Runtime dependencies, pinned exactly.  Two builds a month apart have to be the
+# same program: a range like ">=1.2" silently makes a different binary, and the
+# freeze written at build time (requirements-freeze.txt, attached to every
+# release) is the record of what actually shipped.
+indra-ocr==1.2.0
+python-docx==1.2.0
+pypdfium2==5.15.2
+wxPython>=4.2.2,<5
+comtypes>=1.4.8,<2; sys_platform == "win32"
+# huggingface-hub pulls filelock in; 4.1.0 has advisories, so it is held up here.
+filelock>=4.5.0
