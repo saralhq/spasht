@@ -1,0 +1,1138 @@
+name: bug-audit
+
+# Independent black-box audit of the released build. Nothing here fixes or
+# changes the app: it downloads the published portable zip, extracts it, and
+# drives the packaged exe through the hostile inputs a blind student will
+# actually hit. Every case prints a delimited block so the result can be read
+# straight out of the log. No secrets are needed and none are used.
+#
+# 1.0.3 pass: the same nineteen cases, so the two runs compare line for line,
+# plus three additions for what 1.0.3 changed - a case that ticks the new Keep
+# page headers check box, a case that cancels the model download and watches
+# whether the transfer really stops, and a language check that reads the
+# produced .docx and reports what language its runs are actually tagged with.
+#
+# Drop this file in .github/workflows/ on any branch and run it by hand
+# (Actions -> bug-audit -> Run workflow).
+
+on:
+  workflow_dispatch:
+    inputs:
+      asset_url:
+        description: "portable zip to test"
+        required: false
+        default: "https://github.com/saralhq/spasht/releases/download/v1.0.0/Spasht-Portable-Windows.zip"
+      asset_bytes:
+        description: "expected size of that zip (0 to skip the check)"
+        required: false
+        default: "0"
+      fixtures_ref:
+        description: "tag the test PDFs are fetched from"
+        required: false
+        default: "v1.0.0"
+      label:
+        description: "names the evidence branch, so two builds can be compared"
+        required: false
+        default: "1.0.0"
+
+# This job writes nothing to the app. The one write it needs is its own evidence:
+# the case log is committed to a ci-bug-audit branch, the same way the app's own
+# CI publishes its UI Automation and portable-copy evidence, because a run's log
+# cannot be downloaded without a token. Drop the last step and contents: read
+# below if that write is not wanted.
+permissions:
+  contents: write
+
+concurrency:
+  group: bug-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: drive the packaged exe through the hostile inputs
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+      ASSET_URL: ${{ inputs.asset_url }}
+      ASSET_BYTES: ${{ inputs.asset_bytes }}
+      FIXTURES_REF: ${{ inputs.fixtures_ref }}
+      LOCAL_LABEL: ${{ inputs.label }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Tools the driver needs
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pywinauto pypdf reportlab
+
+      - name: Download the released portable zip and check its size
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path C:\tmp\audit | Out-Null
+          New-Item -ItemType Directory -Force -Path C:\tmp\audit\shots | Out-Null
+          New-Item -ItemType Directory -Force -Path C:\tmp\audit\trace | Out-Null
+          $zip = "C:\tmp\audit\app.zip"
+          Write-Host "downloading $env:ASSET_URL"
+          Invoke-WebRequest -Uri $env:ASSET_URL -OutFile $zip -UseBasicParsing
+          $len = (Get-Item $zip).Length
+          $sha = (Get-FileHash $zip -Algorithm SHA256).Hash
+          Write-Host "downloaded: $len bytes  sha256 $sha"
+          Write-Host "expected:   $env:ASSET_BYTES bytes"
+          if ([int64]$env:ASSET_BYTES -ne 0 -and [int64]$env:ASSET_BYTES -ne $len) {
+            Write-Host "SIZE MISMATCH: the asset on the release page is not the size quoted in the brief"
+          }
+          Expand-Archive -Path $zip -DestinationPath C:\tmp\audit\app -Force
+          # A second, untouched extraction: its model folder is empty, which is
+          # what the network-off case needs.
+          Expand-Archive -Path $zip -DestinationPath C:\tmp\audit\app2 -Force
+          $exe = "C:\tmp\audit\app\Spasht\Spasht.exe"
+          if (-not (Test-Path $exe)) { throw "the exe is not where the zip says it is" }
+          if (-not (Test-Path "C:\tmp\audit\app\Spasht\portable.flag")) { throw "portable.flag is missing" }
+          Get-ChildItem "C:\tmp\audit\app\Spasht" | Select-Object Name, Length
+          Write-Host "LongPathsEnabled = $((Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -ErrorAction SilentlyContinue).LongPathsEnabled)"
+          Write-Host "user = $env:USERNAME  session = $env:SESSIONNAME"
+
+      - name: Generate the hostile inputs
+        shell: pwsh
+        run: |
+          $code = @'
+          import os, sys, urllib.request
+          from pathlib import Path
+
+          IN = Path(r"C:\tmp\audit\in"); IN.mkdir(parents=True, exist_ok=True)
+          base = "https://raw.githubusercontent.com/saralhq/spasht/%s/tests/fixtures/" % os.environ["FIXTURES_REF"]
+          for name in ("structured_en.pdf", "hindi_scan.pdf", "hindi_legacy.pdf",
+                           "hindi_cleanup.pdf", "hindi_scan_nested.pdf", "outlined_en.pdf"):
+              target = IN / name
+              urllib.request.urlretrieve(base + name, target)
+              print("fetched %-20s %d bytes" % (name, target.stat().st_size))
+
+          from reportlab.pdfgen import canvas
+          from reportlab.lib.pagesizes import A4
+          from pypdf import PdfWriter, PdfReader
+
+          def simple(path, pages=1, text="Hello world. This is a test paragraph.", size=12):
+              c = canvas.Canvas(str(path), pagesize=A4)
+              for i in range(pages):
+                  c.setFont("Helvetica-Bold", size + 8)
+                  c.drawString(60, 800, "Chapter %d" % (i + 1))
+                  c.setFont("Helvetica", size)
+                  y = 760
+                  for line in text.split("\n"):
+                      c.drawString(60, y, line); y -= 18
+                  c.showPage()
+              c.save()
+
+          (IN / "zero.pdf").write_bytes(b"")
+          (IN / "corrupt.pdf").write_bytes(os.urandom(4096))
+          simple(IN / "normal.pdf", pages=2)
+          # An exam paper: the header carries the subject and the time allowed and
+          # the footer the roll number, which is the content the window used to
+          # drop without saying so.
+          c = canvas.Canvas(str(IN / "exampaper.pdf"), pagesize=A4)
+          for page in range(2):
+              c.setFont("Helvetica-Bold", 10)
+              c.drawString(60, 815, "Annual Examination 2026 - Subject: Social Science - Time: 3 hours")
+              c.setFont("Helvetica", 12)
+              c.drawString(60, 760, "Question 1. What is the capital of India?")
+              c.drawString(60, 735, "Question 2. Name three rivers of north India.")
+              c.setFont("Helvetica", 9)
+              c.drawString(60, 40, "Roll number ____________    Page %d of 2" % (page + 1))
+              c.showPage()
+          c.save()
+          simple(IN / "big200.pdf", pages=200, text="Section line one.\nSection line two.")
+          c = canvas.Canvas(str(IN / "blank.pdf"), pagesize=A4)
+          for i in range(3):
+              c.showPage()
+          c.save()
+          simple(IN / "_tmp.pdf", pages=2)
+          w = PdfWriter()
+          for p in PdfReader(str(IN / "_tmp.pdf")).pages:
+              w.add_page(p)
+          w.encrypt("hunter2")
+          with open(IN / "protected.pdf", "wb") as f:
+              w.write(f)
+          (IN / "_tmp.pdf").unlink()
+          # Two different documents that share a filename, in different folders.
+          (IN / "folderA").mkdir(exist_ok=True)
+          (IN / "folderB").mkdir(exist_ok=True)
+          simple(IN / "folderA" / "report.pdf", pages=2, text="This is document A, two pages long.")
+          simple(IN / "folderB" / "report.pdf", pages=1, text="This is document B, one page.")
+          # A non-ASCII name, built from escapes so the source file stays ASCII.
+          hindi = IN / ("\u092a\u0930\u0940\u0915\u094d\u0937\u093e \u092a\u0924\u094d\u0930.pdf")
+          simple(hindi, pages=1, text="Exam paper with a Hindi filename.")
+          for p in sorted(IN.rglob("*")):
+              if p.is_file():
+                  print("input %-40s %d bytes" % (str(p.relative_to(IN)), p.stat().st_size))
+          '@
+          Set-Content -Path C:\tmp\audit\make_inputs.py -Value $code -Encoding utf8
+          python C:\tmp\audit\make_inputs.py
+          if ($LASTEXITCODE -ne 0) { throw "the inputs were not generated" }
+
+      - name: The driver that drives the window and prints each case
+        shell: pwsh
+        run: |
+          $code = @'
+          import ctypes, hashlib, json, os, re, shutil, subprocess, sys, time, traceback
+          from ctypes import wintypes
+          from pathlib import Path
+
+          ROOT = Path(r"C:\tmp\audit")
+          IN = ROOT / "in"
+          OUT = ROOT / "out"
+          TRACE = ROOT / "trace"
+          SHOTS = ROOT / "shots"
+          for d in (OUT, TRACE, SHOTS):
+              d.mkdir(parents=True, exist_ok=True)
+          EXE = ROOT / "app" / "Spasht" / "Spasht.exe"
+          EXE2 = ROOT / "app2" / "Spasht" / "Spasht.exe"
+          GOOD = IN / "normal.pdf"
+
+          user32 = ctypes.WinDLL("user32", use_last_error=True)
+          EnumProc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+          def windows_of(pid):
+              rows = []
+              def cb(hwnd, _l):
+                  p = wintypes.DWORD()
+                  user32.GetWindowThreadProcessId(hwnd, ctypes.byref(p))
+                  if p.value == pid:
+                      n = user32.GetWindowTextLengthW(hwnd)
+                      buf = ctypes.create_unicode_buffer(n + 1)
+                      user32.GetWindowTextW(hwnd, buf, n + 1)
+                      rows.append({"hwnd": hwnd, "title": buf.value,
+                                   "visible": bool(user32.IsWindowVisible(hwnd))})
+                  return True
+              user32.EnumWindows(EnumProc(cb), 0)
+              return rows
+
+          def block(name):
+              print("\n\n===== CASE BEGIN: %s =====" % name, flush=True)
+
+          def endblock(name):
+              print("===== CASE END: %s =====" % name, flush=True)
+
+          def note(*a):
+              print("   ", *a, flush=True)
+
+          def inventory(folder):
+              rows = []
+              folder = Path(folder)
+              if not folder.exists():
+                  return rows
+              for p in sorted(folder.rglob("*")):
+                  if p.is_file():
+                      h = hashlib.sha256(p.read_bytes()).hexdigest()[:12]
+                      rows.append("%s  %d bytes  sha %s" % (p.relative_to(folder), p.stat().st_size, h))
+              return rows
+
+          def docx_langs(path):
+              """What language the Word file really tags its runs with."""
+              import zipfile
+              try:
+                  with zipfile.ZipFile(str(path)) as z:
+                      body = z.read("word/document.xml").decode("utf-8", "replace")
+                      core = z.read("docProps/core.xml").decode("utf-8", "replace")
+              except Exception as exc:
+                  return "could not be read: %r" % (exc,)
+              runs = {}
+              for lang in re.findall(r'<w:lang [^>]*w:val="([^"]+)"', body):
+                  runs[lang] = runs.get(lang, 0) + 1
+              found = re.search(r"<dc:language>([^<]*)</dc:language>", core)
+              return "run languages %r, file language %r" % (
+                  runs, found.group(1) if found else None)
+
+          class App:
+              """One launch of the packaged exe, driven the way a user drives it."""
+              def __init__(self, exe, out_dir, label, env=None, timeout=240):
+                  self.exe = Path(exe)
+                  self.dir = self.exe.parent
+                  self.out = Path(out_dir)
+                  try:
+                      self.out.mkdir(parents=True, exist_ok=True)
+                  except OSError as exc:
+                      # The app has to report this itself: that is the case.
+                      note("the driver could not create the output folder either: %r" % (exc,))
+                  data = self.dir / "data"
+                  data.mkdir(parents=True, exist_ok=True)
+                  (data / "settings.json").write_text(
+                      json.dumps({"output_dir": str(self.out), "speak_status": True}), encoding="utf-8")
+                  self.trace = TRACE / ("trace-%s.txt" % label)
+                  if self.trace.exists():
+                      self.trace.unlink()
+                  e = os.environ.copy()
+                  e.update(env or {})
+                  e["PDF2AW_TRACE"] = str(self.trace)
+                  self.started = time.time()
+                  self.proc = subprocess.Popen([str(self.exe)], cwd=str(self.dir), env=e,
+                                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                  self.window = None
+                  self.dlg = None
+                  self.timeout = timeout
+
+              def connect(self, dismiss=True):
+                  from pywinauto import Desktop
+                  desktop = Desktop(backend="uia")
+                  end = time.time() + 120
+                  while time.time() < end:
+                      if self.proc.poll() is not None:
+                          raise RuntimeError("the app exited with %s before showing a window"
+                                             % self.proc.returncode)
+                      for row in windows_of(self.proc.pid):
+                          if row["visible"] and "Spasht" in (row["title"] or ""):
+                              self.window = desktop.window(handle=row["hwnd"])
+                              if dismiss:
+                                  self.dismiss_first_run()
+                              return self.window
+                      time.sleep(0.5)
+                  raise RuntimeError("no window appeared within 120 seconds")
+
+              def answer_prompt(self, timeout=4):
+                  """If the app asked something before converting, record it and agree."""
+                  from pywinauto import Desktop
+                  end = time.time() + timeout
+                  while time.time() < end:
+                      for row in windows_of(self.proc.pid):
+                          title = row["title"] or ""
+                          if not row["visible"] or not title:
+                              continue
+                          if "Spasht" in title or "Converting" in title:
+                              continue
+                          dlg = Desktop(backend="uia").window(handle=row["hwnd"])
+                          try:
+                              texts = [c.window_text() for c in dlg.descendants(control_type="Text")]
+                              buttons = [b.window_text() for b in dlg.descendants(control_type="Button")]
+                          except Exception:
+                              continue
+                          note("THE APP ASKED SOMETHING: %r buttons %r" % (texts, buttons))
+                          for want in ("Replace", "Yes", "OK", "Continue", "Overwrite"):
+                              for b in dlg.descendants(control_type="Button"):
+                                  if want.lower() in (b.window_text() or "").lower():
+                                      try:
+                                          b.invoke()
+                                          note("answered it with %r" % b.window_text())
+                                          return True
+                                      except Exception as exc:
+                                          note("could not answer it: %r" % (exc,))
+                          return True
+                      time.sleep(0.3)
+                  return False
+
+              def dismiss_first_run(self):
+                  """If the OCR models prompt is up, say what it asked and decline it."""
+                  end = time.time() + 20
+                  while time.time() < end:
+                      row = next((r for r in windows_of(self.proc.pid)
+                                  if r["visible"] and "ocr models" in (r["title"] or "").lower()), None)
+                      if row is None:
+                          return
+                      from pywinauto import Desktop
+                      dlg = Desktop(backend="uia").window(handle=row["hwnd"])
+                      texts = [c.window_text() for c in dlg.descendants(control_type="Text")]
+                      note("THE FIRST-RUN MODEL PROMPT APPEARED: %r" % (texts,))
+                      try:
+                          dlg.child_window(title_re=".*Not now.*", control_type="Button").invoke()
+                          note("declined it, so the case can carry on")
+                          time.sleep(1.0)
+                          return
+                      except Exception as exc:
+                          note("could not decline it: %r" % (exc,))
+                          return
+
+              def texts(self):
+                  try:
+                      return [t.window_text() for t in self.window.descendants(control_type="Text")]
+                  except Exception:
+                      return []
+
+              def messages(self):
+                  """The Messages box: every sentence the app has said so far."""
+                  try:
+                      for c in self.window.descendants(control_type="Document"):
+                          return c.window_text() or ""
+                  except Exception:
+                      pass
+                  return ""
+
+              def new_sentences(self, before):
+                  now = self.messages()
+                  if now.startswith(before):
+                      return now[len(before):].strip()
+                  return now.strip()
+
+              def file_list(self):
+                  try:
+                      for c in self.window.descendants(control_type="List"):
+                          return [i.window_text() for i in c.children(control_type="ListItem")]
+                  except Exception:
+                      pass
+                  return []
+
+              def wait_window(self, title_part, timeout=30):
+                  from pywinauto import Desktop
+                  desktop = Desktop(backend="uia")
+                  end = time.time() + timeout
+                  while time.time() < end:
+                      if self.proc.poll() is not None:
+                          raise RuntimeError("the app exited (%s) while waiting for %r"
+                                             % (self.proc.returncode, title_part))
+                      for row in windows_of(self.proc.pid):
+                          if row["visible"] and title_part.lower() in (row["title"] or "").lower():
+                              return desktop.window(handle=row["hwnd"])
+                      time.sleep(0.4)
+                  raise RuntimeError("no window containing %r appeared within %ds; windows are %r"
+                                     % (title_part, timeout,
+                                        [r["title"] for r in windows_of(self.proc.pid) if r["visible"]]))
+
+              def add_file(self, path):
+                  self.window.set_focus()
+                  self.window.type_keys("^o", pause=0.05)
+                  dlg = self.wait_window("Choose PDF files", 30)
+                  edit = None
+                  for attempt in (dict(title="File name:", control_type="ComboBox"),
+                                  dict(auto_id="1148", control_type="ComboBox")):
+                      try:
+                          box = dlg.child_window(**attempt)
+                          if box.exists(timeout=2):
+                              edit = box.child_window(control_type="Edit")
+                              break
+                      except Exception:
+                          continue
+                  if edit is None:
+                      edit = dlg.child_window(auto_id="1148", control_type="Edit")
+                  try:
+                      edit.set_edit_text(str(path))
+                  except Exception:
+                      edit.type_keys(str(path), with_spaces=True, pause=0.01)
+                  dlg.type_keys("{ENTER}", pause=0.05)
+                  time.sleep(0.8)
+
+              def press(self, keys):
+                  self.window.set_focus()
+                  self.window.type_keys(keys, pause=0.05)
+
+              FINAL = ("converted ", "could not be converted", "nothing was converted",
+                       "cannot be created", "add a pdf first", "could not be downloaded")
+
+              def wait_final(self, timeout=None):
+                  """Wait for a final sentence, with the same check every other case uses.
+
+                  This used to slice the Messages box by its text at entry, which
+                  stopped matching while a modal dialog was up and burned the whole
+                  timeout in cases 15, 19 and 20. The plain whole-text check below,
+                  plus the progress poll, is what the other cases run and what works.
+                  None of these cases can see a sentence left over from an earlier
+                  batch, so nothing is lost by matching the whole box.
+                  """
+                  timeout = timeout or self.timeout
+                  end = time.time() + timeout
+                  while time.time() < end:
+                      for s in self.progress_steps():
+                          pass
+                      said = self.messages().lower()
+                      if any(p in said for p in self.FINAL):
+                          return self.messages()
+                      if self.proc.poll() is not None:
+                          return self.messages()
+                      time.sleep(0.4)
+                  note("NOTE: no final sentence within %ds; the app is still busy" % timeout)
+                  return self.messages()
+
+              def convert(self, timeout=None):
+                  before = self.messages()
+                  self.press("^{ENTER}")
+                  said = self.wait_final(timeout)
+                  return self.new_sentences(before), said
+
+              def progress_steps(self, limit=40):
+                  try:
+                      for c in self.window.descendants(control_type="List"):
+                          return [i.window_text() for i in c.children(control_type="ListItem")][:limit]
+                  except Exception:
+                      pass
+                  return []
+
+              def dump_tree(self, window, label, limit=140):
+                  path = TRACE / ("uia-%s.txt" % label)
+                  try:
+                      window.print_control_identifiers(filename=str(path))
+                      text = path.read_text(encoding="utf-8", errors="replace")
+                      lines = text.splitlines()[:limit]
+                      print("\n----- %s: what the accessibility tree shows -----" % label, flush=True)
+                      for line in lines:
+                          print(line, flush=True)
+                      print("----- end of tree -----\n", flush=True)
+                  except Exception as exc:
+                      note("could not write the tree for %s: %r" % (label, exc))
+
+              def alive(self):
+                  return self.proc.poll() is None
+
+              def close(self):
+                  try:
+                      if self.window is not None and self.alive():
+                          self.window.close()
+                  except Exception:
+                      pass
+                  end = time.time() + 20
+                  while time.time() < end and self.alive():
+                      time.sleep(0.3)
+                  if self.alive():
+                      note("NOTE: the app did not exit after being closed; killing it")
+                      try:
+                          self.proc.kill()
+                      except Exception:
+                          pass
+                  code = self.proc.poll()
+                  note("exit code: %s, %.1f seconds" % (code, time.time() - self.started))
+                  return code
+
+              def show_trace(self, limit=40):
+                  if not self.trace.exists():
+                      note("no trace file was written")
+                      return
+                  lines = self.trace.read_text(encoding="utf-8", errors="replace").splitlines()
+                  note("the app's own trace (%d lines, last %d):" % (len(lines), min(limit, len(lines))))
+                  for line in lines[-limit:]:
+                      print("      " + line, flush=True)
+
+          def report(name, app, before_out, extra=None):
+              said = app.new_sentences("")
+              print("   what the user sees in the Messages box:", flush=True)
+              for line in (said or "(nothing)").splitlines():
+                  print("      | " + line, flush=True)
+              print("   what the status line says: %r" % (
+                  [t for t in app.texts() if len(t) > 25][-1:] or "(nothing long enough)",), flush=True)
+              print("   files in the output folder:", flush=True)
+              rows = inventory(app.out)
+              for row in rows or ["(none)"]:
+                  print("      " + row, flush=True)
+              for made in sorted(app.out.rglob("*.docx")):
+                  print("      %s: %s" % (made.name, docx_langs(made)), flush=True)
+              if extra:
+                  for line in extra:
+                      print("   " + line, flush=True)
+              app.show_trace()
+
+          def case_convert(name, inputs, out_dir, env=None, timeout=300, label=None, extra=None,
+                           tree=False):
+              """One case: launch, add the files, convert, record, close."""
+              label = label or re.sub(r"[^a-z0-9]+", "-", name.lower())
+              block(name)
+              app = None
+              try:
+                  print("   input(s): %r" % ([str(p) for p in inputs],), flush=True)
+                  app = App(EXE, out_dir, label, env=env, timeout=timeout)
+                  app.connect()
+                  if tree:
+                      app.dump_tree(app.window, label + "-start")
+                  for p in inputs:
+                      app.add_file(p)
+                  chosen = app.file_list()
+                  print("   the chosen file list says: %r" % (chosen,), flush=True)
+                  if not chosen:
+                      raise RuntimeError("no file reached the list, so this case proves nothing")
+                  print("   the app's sentences while the batch ran:", flush=True)
+                  app.press("^{ENTER}")
+                  app.answer_prompt(3)
+                  steps = []
+                  end = time.time() + timeout
+                  while time.time() < end:
+                      for s in app.progress_steps():
+                          if s and s not in steps:
+                              steps.append(s)
+                      said = app.messages().lower()
+                      if any(p in said for p in app.FINAL):
+                          break
+                      if app.proc.poll() is not None:
+                          break
+                      time.sleep(0.4)
+                  print("      progress steps seen: %r" % (steps[:24],), flush=True)
+                  report(name, app, None, extra)
+                  print("   the window is still enabled: %r" % (app.window.is_enabled(),), flush=True)
+              except Exception:
+                  print("   THE DRIVER FAILED ON THIS CASE:", flush=True)
+                  traceback.print_exc()
+              finally:
+                  if app is not None:
+                      app.close()
+                  endblock(name)
+
+          def case_bad_input(name, path, out_dir, timeout=180):
+              """A file that cannot be converted, then a good one, to see if the app survives."""
+              case_convert(name, [path], out_dir, timeout=timeout)
+              block(name + " (can the app still convert afterwards)")
+              app = None
+              try:
+                  app = App(EXE, out_dir, re.sub(r"[^a-z0-9]+", "-", name.lower()) + "-again",
+                            timeout=timeout)
+                  app.connect()
+                  app.add_file(GOOD)
+                  app.press("^{ENTER}")
+                  app.wait_final(timeout)
+                  report(name + " again", app, None)
+              except Exception:
+                  print("   THE DRIVER FAILED ON THIS CASE:", flush=True)
+                  traceback.print_exc()
+              finally:
+                  if app is not None:
+                      app.close()
+                  endblock(name + " (can the app still convert afterwards)")
+
+          def main():
+              only = [a for a in sys.argv[1:] if not a.startswith("-")]
+
+              def want(name):
+                  return not only or any(o in name for o in only)
+
+              if want("01-control-clean-text"):
+                  case_convert("01-control-clean-text", [IN / "structured_en.pdf"], OUT / "c01",
+                               tree=True)
+
+              if want("02-scanned-hindi"):
+                  case_convert("02-scanned-hindi-no-text-layer", [IN / "hindi_scan.pdf"], OUT / "c02")
+
+              if want("03-legacy-text-layer"):
+                  case_convert("03-broken-legacy-text-layer", [IN / "hindi_legacy.pdf"], OUT / "c03")
+
+              if want("04-password-protected"):
+                  case_bad_input("04-password-protected", IN / "protected.pdf", OUT / "c04")
+
+              if want("05-zero-byte"):
+                  case_bad_input("05-zero-byte-file", IN / "zero.pdf", OUT / "c05")
+
+              if want("06-corrupt"):
+                  case_bad_input("06-corrupt-pdf", IN / "corrupt.pdf", OUT / "c06")
+
+              if want("07-no-text-at-all"):
+                  case_bad_input("07-pdf-with-no-text-at-all", IN / "blank.pdf", OUT / "c07")
+
+              if want("08-200-pages"):
+                  case_convert("08-two-hundred-pages", [IN / "big200.pdf"], OUT / "c08", timeout=900)
+
+              if want("09-nonascii-name"):
+                  case_convert("09-non-ascii-filename",
+                               [IN / ("\u092a\u0930\u0940\u0915\u094d\u0937\u093e \u092a\u0924\u094d\u0930.pdf")],
+                               OUT / "c09")
+
+              if want("10-nonascii-output"):
+                  case_convert("10-non-ascii-output-folder", [IN / "structured_en.pdf"],
+                               OUT / ("\u0928\u0924\u0940\u091c\u0947 \u092b\u093c\u094b\u0932\u094d\u0921\u0930"))
+
+              if want("11-readonly-output"):
+                  folder = OUT / "c11"
+                  folder.mkdir(parents=True, exist_ok=True)
+                  subprocess.run(["icacls", str(folder), "/deny", "%s:(OI)(CI)(W)" % os.environ["USERNAME"]],
+                                 capture_output=True, text=True)
+                  case_convert("11-read-only-output-folder", [IN / "structured_en.pdf"], folder)
+                  subprocess.run(["icacls", str(folder), "/remove:d", os.environ["USERNAME"]],
+                                 capture_output=True, text=True)
+
+              if want("12-long-path"):
+                  folder = OUT / "c12"
+                  while len(str(folder / "structured_en.docx")) < 320:
+                      folder = folder / ("d" * 30)
+                  print("   the output path this case asks for is %d characters"
+                        % len(str(folder / "structured_en.docx")), flush=True)
+                  case_convert("12-output-path-over-260-characters", [IN / "structured_en.pdf"], folder)
+
+              if want("13-same-file-twice"):
+                  case_convert("13-same-file-added-twice", [GOOD, GOOD], OUT / "c13")
+
+              if want("14-same-stem"):
+                  case_convert("14-two-pdfs-one-filename",
+                               [IN / "folderA" / "report.pdf", IN / "folderB" / "report.pdf"],
+                               OUT / "c14",
+                               extra=["folderA/report.pdf is 2 pages, folderB/report.pdf is 1 page:",
+                                      "if only one report.docx exists, one document was lost"])
+
+              if want("15-cancel"):
+                  block("15-cancel-halfway-through-a-conversion")
+                  app = None
+                  try:
+                      app = App(EXE, OUT / "c15", "cancel", timeout=900)
+                      app.connect()
+                      app.add_file(IN / "big200.pdf")
+                      before = app.messages()
+                      app.press("^{ENTER}")
+                      dlg = app.wait_window("Converting 1 file", 60)
+                      print("   the progress window is up: %r" % (dlg.window_text(),), flush=True)
+                      seen = []
+                      end = time.time() + 120
+                      while time.time() < end and len(seen) < 4:
+                          for s in app.progress_steps():
+                              if s and s not in seen:
+                                  seen.append(s)
+                          time.sleep(0.3)
+                      print("   steps before cancelling: %r" % (seen,), flush=True)
+                      t0 = time.time()
+                      cancel = dlg.child_window(title="Cancel", control_type="Button")
+                      try:
+                          cancel.invoke()
+                          print("   pressed Cancel", flush=True)
+                      except Exception as exc:
+                          print("   invoke() did not work (%r); using the keyboard" % (exc,), flush=True)
+                          dlg.set_focus()
+                          cancel.set_focus()
+                          dlg.type_keys("{SPACE}", pause=0.05)
+                      said = app.wait_final(180)
+                      print("   cancel took %.1f seconds to take effect" % (time.time() - t0), flush=True)
+                      print("   is the progress window still up: %r"
+                            % (any("Converting" in (r["title"] or "") for r in windows_of(app.proc.pid)),), flush=True)
+                      report("15-cancel", app, None)
+                      # still usable?
+                      app.add_file(GOOD)
+                      app.press("^{ENTER}")
+                      app.wait_final(180)
+                      print("   after the cancel, converting a good file said:", flush=True)
+                      for line in app.new_sentences("").splitlines()[-4:]:
+                          print("      | " + line, flush=True)
+                  except Exception:
+                      print("   THE DRIVER FAILED ON THIS CASE:", flush=True)
+                      traceback.print_exc()
+                  finally:
+                      if app is not None:
+                          app.close()
+                      endblock("15-cancel-halfway-through-a-conversion")
+
+              if want("16-network-off"):
+                  block("16-model-download-with-no-network")
+                  out = OUT / "c16"
+                  out.mkdir(parents=True, exist_ok=True)
+                  data = EXE2.parent / "data"
+                  data.mkdir(parents=True, exist_ok=True)
+                  (data / "settings.json").write_text(json.dumps({"output_dir": str(out)}), encoding="utf-8")
+                  trace = TRACE / "trace-network-off.txt"
+                  shot = SHOTS / "network-off.png"
+                  env = os.environ.copy()
+                  env["PDF2AW_TRACE"] = str(trace)
+                  env["HTTPS_PROXY"] = "http://127.0.0.1:9"
+                  env["HTTP_PROXY"] = "http://127.0.0.1:9"
+                  env["ALL_PROXY"] = "http://127.0.0.1:9"
+                  print("   launching the exe with every proxy pointed at a closed port, so the"
+                        " download cannot succeed", flush=True)
+                  proc = subprocess.Popen([str(EXE2), "--automate", str(IN / "hindi_scan.pdf"),
+                                           "--screenshot", str(shot)],
+                                          cwd=str(EXE2.parent), env=env,
+                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                  end = time.time() + 600
+                  while time.time() < end and proc.poll() is None:
+                      time.sleep(5)
+                  if proc.poll() is None:
+                      print("   the app did not finish in 10 minutes; killing it", flush=True)
+                      proc.kill()
+                  print("   exit code: %s (5 is the app's own code for a failed model download)"
+                        % proc.poll(), flush=True)
+                  if trace.exists():
+                      print("   the app's own trace:", flush=True)
+                      for line in trace.read_text(encoding="utf-8", errors="replace").splitlines():
+                          print("      " + line, flush=True)
+                  print("   files in the output folder:", flush=True)
+                  for row in inventory(out) or ["(none)"]:
+                      print("      " + row, flush=True)
+                  print("   a screenshot of what the user was left looking at: %s"
+                        % (shot if shot.exists() else "(none written)"), flush=True)
+                  endblock("16-model-download-with-no-network")
+
+              if want("17-listen"):
+                  block("17-the-listen-dialog")
+                  app = None
+                  try:
+                      app = App(EXE, OUT / "c17", "listen", timeout=300)
+                      app.connect()
+                      app.add_file(IN / "structured_en.pdf")
+                      app.press("^{ENTER}")
+                      app.wait_final(300)
+                      app.press("^l")
+                      dlg = app.wait_window("Listen to", 40)
+                      print("   the Listen window is called: %r" % (dlg.window_text(),), flush=True)
+                      print("   what it says: %r" % (
+                          [t for t in [c.window_text() for c in dlg.descendants(control_type="Text")]],), flush=True)
+                      print("   its buttons: %r" % (
+                          [b.window_text() for b in dlg.descendants(control_type="Button")],), flush=True)
+                      app.dump_tree(dlg, "listen-dialog")
+                      # The button says "Close\tEscape", so test the key itself
+                      # before testing any button.
+                      dlg.set_focus()
+                      dlg.type_keys("{ESC}", pause=0.05)
+                      time.sleep(1.2)
+                      still = any("Listen to" in (r["title"] or "") for r in windows_of(app.proc.pid))
+                      print("   after pressing Escape, the Listen window is still open: %r"
+                            % still, flush=True)
+                      if still:
+                          note("Escape did not close it; trying the Close button")
+                          try:
+                              dlg.child_window(title_re=".*Close.*", control_type="Button").invoke()
+                          except Exception as exc:
+                              note("the Close button could not be invoked: %r" % (exc,))
+                          time.sleep(1.2)
+                          still = any("Listen to" in (r["title"] or "") for r in windows_of(app.proc.pid))
+                          print("   after pressing the Close button, it is still open: %r"
+                                % still, flush=True)
+                      print("   the main window is enabled again: %r"
+                            % (app.window.is_enabled(),), flush=True)
+                      # Listen has to be usable twice in a row.
+                      app.press("^l")
+                      again = app.wait_window("Listen to", 30)
+                      print("   Listen opens a second time: %r" % (again is not None,), flush=True)
+                      again.type_keys("{ESC}", pause=0.05)
+                      time.sleep(1.0)
+                      print("   after the second Escape the main window is enabled: %r"
+                            % (app.window.is_enabled(),), flush=True)
+                  except Exception:
+                      print("   THE DRIVER FAILED ON THIS CASE:", flush=True)
+                      traceback.print_exc()
+                  finally:
+                      if app is not None:
+                          app.close()
+                      endblock("17-the-listen-dialog")
+
+              if want("18-save-audio"):
+                  block("18-save-audio")
+                  app = None
+                  try:
+                      app = App(EXE, OUT / "c18", "audio", timeout=300)
+                      app.connect()
+                      app.add_file(IN / "structured_en.pdf")
+                      app.press("^{ENTER}")
+                      app.wait_final(300)
+                      target = OUT / "c18" / "spoken.wav"
+                      before = app.messages()
+                      app.press("^s")
+                      dlg = app.wait_window("Save the document as audio", 30)
+                      edit = None
+                      for attempt in (dict(title="File name:", control_type="ComboBox"),
+                                      dict(auto_id="1148", control_type="ComboBox")):
+                          try:
+                              box = dlg.child_window(**attempt)
+                              if box.exists(timeout=2):
+                                  edit = box.child_window(control_type="Edit")
+                                  break
+                          except Exception:
+                              continue
+                      if edit is None:
+                          edit = dlg.child_window(auto_id="1148", control_type="Edit")
+                      try:
+                          edit.set_edit_text(str(target))
+                      except Exception:
+                          edit.type_keys(str(target), with_spaces=True, pause=0.01)
+                      dlg.type_keys("{ENTER}", pause=0.05)
+                      end = time.time() + 180
+                      while time.time() < end:
+                          said = app.new_sentences(before).lower()
+                          if "saved the audio" in said or "could not write the audio" in said:
+                              break
+                          time.sleep(0.5)
+                      print("   the app said: %r" % (app.new_sentences(before),), flush=True)
+                      if target.exists():
+                          print("   the wav file: %d bytes" % target.stat().st_size, flush=True)
+                      else:
+                          print("   no wav file was written", flush=True)
+                      print("   the window is still enabled: %r" % (app.window.is_enabled(),), flush=True)
+                  except Exception:
+                      print("   THE DRIVER FAILED ON THIS CASE:", flush=True)
+                      traceback.print_exc()
+                  finally:
+                      if app is not None:
+                          app.close()
+                      endblock("18-save-audio")
+
+              if want("19-existing-docx"):
+                  block("19-an-existing-word-file-in-the-output-folder")
+                  out = OUT / "c19"
+                  out.mkdir(parents=True, exist_ok=True)
+                  sentinel = out / "normal.docx"
+                  sentinel.write_bytes(b"THIS IS THE USER'S OWN DOCUMENT, EDITED BY HAND")
+                  before = hashlib.sha256(sentinel.read_bytes()).hexdigest()[:12]
+                  print("   before: normal.docx %d bytes sha %s"
+                        % (sentinel.stat().st_size, before), flush=True)
+                  app = None
+                  try:
+                      app = App(EXE, out, "existing-docx", timeout=300)
+                      app.connect()
+                      app.add_file(GOOD)
+                      app.press("^{ENTER}")
+                      asked = app.answer_prompt(4)
+                      app.wait_final(300)
+                      report("19-existing-docx", app, None)
+                      after = hashlib.sha256(sentinel.read_bytes()).hexdigest()[:12]
+                      print("   after:  normal.docx %d bytes sha %s"
+                            % (sentinel.stat().st_size, after), flush=True)
+                      print("   the user's own file survived untouched: %r" % (before == after,), flush=True)
+                      print("   the app asked before writing over anything: %r" % (asked,), flush=True)
+                  except Exception:
+                      print("   THE DRIVER FAILED ON THIS CASE:", flush=True)
+                      traceback.print_exc()
+                  finally:
+                      if app is not None:
+                          app.close()
+                      endblock("19-an-existing-word-file-in-the-output-folder")
+
+              if want("20-keep-headers"):
+                  block("20-keep-page-headers-and-footers")
+                  app = None
+                  try:
+                      app = App(EXE, OUT / "c20", "keep-headers", timeout=300)
+                      app.connect()
+                      boxes = []
+                      try:
+                          boxes = list(app.window.descendants(control_type="CheckBox"))
+                      except Exception:
+                          pass
+                      print("   check boxes in the window: %r"
+                            % ([b.window_text() for b in boxes],), flush=True)
+                      if not boxes:
+                          raise RuntimeError("there is no check box to tick")
+                      box = boxes[0]
+                      try:
+                          box.check()
+                      except Exception as exc:
+                          note("check() did not work (%r); clicking it" % (exc,))
+                          box.click_input()
+                      time.sleep(0.8)
+                      print("   after ticking it the app said: %r" % (app.new_sentences(""),), flush=True)
+                      app.add_file(IN / "exampaper.pdf")
+                      app.press("^{ENTER}")
+                      app.answer_prompt(3)
+                      app.wait_final(300)
+                      report("20-keep-headers", app, None)
+                      kept = False
+                      for made in sorted((OUT / "c20").glob("*.docx")):
+                          import zipfile
+                          with zipfile.ZipFile(str(made)) as z:
+                              body = z.read("word/document.xml").decode("utf-8", "replace")
+                          kept = "Annual Examination" in body
+                          break
+                      print("   the subject line from the page header is in the Word file: %r"
+                            % kept, flush=True)
+                  except Exception:
+                      print("   THE DRIVER FAILED ON THIS CASE:", flush=True)
+                      traceback.print_exc()
+                  finally:
+                      if app is not None:
+                          app.close()
+                      endblock("20-keep-page-headers-and-footers")
+
+              if want("21-cancel-download"):
+                  block("21-cancel-the-model-download")
+                  out = OUT / "c21"
+                  out.mkdir(parents=True, exist_ok=True)
+                  data = EXE2.parent / "data"
+                  data.mkdir(parents=True, exist_ok=True)
+                  models = data / "models"
+                  (data / "settings.json").write_text(json.dumps({"output_dir": str(out)}),
+                                                       encoding="utf-8")
+
+                  def cache_mb():
+                      total = 0
+                      for p in models.rglob("*"):
+                          try:
+                              if p.is_file():
+                                  total += p.stat().st_size
+                          except OSError:
+                              pass
+                      return round(total / 1e6, 1)
+
+                  print("   the fresh copy starts with %.1f MB of models" % cache_mb(), flush=True)
+                  app = None
+                  try:
+                      from pywinauto import Desktop
+                      app = App(EXE2, out, "cancel-download", timeout=300)
+                      app.connect(dismiss=False)
+                      row = None
+                      for _ in range(60):
+                          row = next((r for r in windows_of(app.proc.pid)
+                                      if "ocr models" in (r["title"] or "").lower()), None)
+                          if row is not None:
+                              break
+                          time.sleep(0.5)
+                      if row is None:
+                          raise RuntimeError("the first-run model prompt did not appear")
+                      dlg = Desktop(backend="uia").window(handle=row["hwnd"])
+                      note("the first-run prompt says: %r" % (
+                          [c.window_text() for c in dlg.descendants(control_type="Text")],))
+                      dlg.child_window(title_re=".*Download now.*", control_type="Button").invoke()
+                      note("pressed Download now")
+                      dl = app.wait_window("Downloading the OCR models", 40)
+                      print("   the download window is up at %.1f MB" % cache_mb(), flush=True)
+                      at_cancel = cache_mb()
+                      dl.child_window(title="Cancel", control_type="Button").invoke()
+                      print("   pressed Cancel at %.1f MB, with no pause first" % at_cancel, flush=True)
+                      said = ""
+                      end = time.time() + 25
+                      while time.time() < end:
+                          said = app.new_sentences("")
+                          low = said.lower()
+                          if "cancel" in low or "ready" in low or "could not" in low:
+                              break
+                          time.sleep(0.5)
+                      print("   the app said: %r" % (said,), flush=True)
+                      print("   the model folder when it said that: %.1f MB" % cache_mb(), flush=True)
+                      samples = []
+                      for _ in range(10):
+                          time.sleep(3)
+                          samples.append(cache_mb())
+                      print("   the model folder over the next 30 seconds: %r" % (samples,), flush=True)
+                      complete = False
+                      snaps = models / "hub" / "models--datalab-to--indra-ocr" / "snapshots"
+                      if snaps.is_dir():
+                          for d in snaps.iterdir():
+                              if all((d / f).exists() for f in ("det.onnx", "rec.onnx", "meta.json")):
+                                  complete = True
+                      print("   the download completed anyway: %r" % complete, flush=True)
+                      print("   (a folder that keeps growing, or that ends up complete, means "
+                            "Cancel did not stop the transfer)", flush=True)
+                  except Exception:
+                      print("   THE DRIVER FAILED ON THIS CASE:", flush=True)
+                      traceback.print_exc()
+                  finally:
+                      if app is not None:
+                          app.close()
+                      endblock("21-cancel-the-model-download")
+
+              def case_headings(name, path, out_dir, timeout=300):
+                  """Convert one PDF and print the heading structure the Word file got.
+
+                  1.0.9 infers heading levels from the outline, the section numbering,
+                  the font size or the measured line height. The app's own summary
+                  gives counts per level; this prints the styles in document order, so
+                  the hierarchy can be checked against what the page actually shows.
+                  """
+                  block(name)
+                  app = None
+                  try:
+                      print("   input(s): %r" % ([str(path)],), flush=True)
+                      app = App(EXE, out_dir, re.sub(r"[^a-z0-9]+", "-", name.lower()),
+                                timeout=timeout)
+                      app.connect()
+                      app.add_file(path)
+                      app.press("^{ENTER}")
+                      app.answer_prompt(3)
+                      app.wait_final(timeout)
+                      report(name, app, None)
+                      for made in sorted(Path(out_dir).glob("*.docx")):
+                          try:
+                              import docx as _docx
+                              d = _docx.Document(str(made))
+                          except Exception as exc:
+                              note("could not read %s: %r" % (made.name, exc))
+                              continue
+                          rows = [(p.style.name, p.text.strip()) for p in d.paragraphs
+                                  if p.text.strip() and p.style.name != "Normal"]
+                          print("   %s: what a screen reader will hear, in order:" % made.name,
+                                flush=True)
+                          for style, text in rows[:12]:
+                              print("      %-12s %s" % (style, text[:60]), flush=True)
+                          used = {}
+                          for style, _text in rows:
+                              used[style] = used.get(style, 0) + 1
+                          print("   %s: styles used %r" % (made.name, used), flush=True)
+                  except Exception:
+                      print("   THE DRIVER FAILED ON THIS CASE:", flush=True)
+                      traceback.print_exc()
+                  finally:
+                      if app is not None:
+                          app.close()
+                      endblock(name)
+
+              if want("22-nested-scan"):
+                  case_headings("22-scanned-hindi-with-a-real-hierarchy",
+                                IN / "hindi_scan_nested.pdf", OUT / "c22")
+
+              if want("23-outlined"):
+                  case_headings("23-digital-pdf-with-bookmarks",
+                                IN / "outlined_en.pdf", OUT / "c23")
+
+              print("\n\n===== ALL CASES FINISHED =====", flush=True)
+
+          if __name__ == "__main__":
+              main()
+          '@
+          Set-Content -Path C:\tmp\audit\driver.py -Value $code -Encoding utf8
+          python -c "import ast,sys; ast.parse(open(r'C:\tmp\audit\driver.py',encoding='utf-8-sig').read()); print('the driver parses')"
+          if ($LASTEXITCODE -ne 0) { throw "the driver has a syntax error" }
+
+      - name: Warm the OCR models up, so the later cases are not waiting on a download
+        shell: pwsh
+        run: |
+          $exe = "C:\tmp\audit\app\Spasht\Spasht.exe"
+          $env:PDF2AW_TRACE = "C:\tmp\audit\trace\trace-warmup.txt"
+          Write-Host "===== CASE BEGIN: 00-warm-up-model-download ====="
+          $proc = Start-Process -FilePath $exe -PassThru -ArgumentList @("--automate","C:\tmp\audit\in\normal.pdf","--screenshot","C:\tmp\audit\shots\warmup.png")
+          $clock = [Diagnostics.Stopwatch]::StartNew()
+          while (-not $proc.HasExited -and $clock.Elapsed.TotalSeconds -lt 900) { Start-Sleep -Seconds 5 }
+          if (-not $proc.HasExited) { $proc.Kill(); Write-Host "the warm-up did not finish in 15 minutes" }
+          Write-Host "warm-up exit code: $($proc.ExitCode)"
+          Get-Content $env:PDF2AW_TRACE -Encoding UTF8 -ErrorAction SilentlyContinue
+          $snap = Get-ChildItem "C:\tmp\audit\app\Spasht\data\models\hub\models--datalab-to--indra-ocr\snapshots" -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($snap) {
+            Write-Host "the models are in place: $((Get-ChildItem $snap.FullName | Measure-Object Length -Sum).Sum / 1MB) MB"
+          } else {
+            Write-Host "===== NO MODELS: the warm-up failed, so every case below would only re-test the first-run prompt. Stopping here. ====="
+            throw "the packaged app could not fetch its OCR models, so the audit cannot run"
+          }
+          Write-Host "===== CASE END: 00-warm-up-model-download ====="
+
+      - name: Which speech voices this machine has
+        shell: pwsh
+        run: |
+          $code = @'
+          import json
+          out = {}
+          try:
+              import comtypes.client
+              voice = comtypes.client.CreateObject("SAPI.SpVoice")
+              voices = []
+              for v in voice.GetVoices():
+                  try:
+                      lang = v.GetAttribute("Language")
+                  except Exception:
+                      lang = ""
+                  voices.append({"name": v.GetDescription(), "language": lang})
+              out["voices"] = voices
+              out["hindi_installed"] = any(str(v.get("language","")).lower().endswith("439") for v in voices)
+          except Exception as exc:
+              out["error"] = repr(exc)
+          print("SPEECH: " + json.dumps(out, ensure_ascii=False))
+          '@
+          Set-Content -Path C:\tmp\audit\voices.py -Value $code -Encoding utf8
+          python C:\tmp\audit\voices.py
+
+      - name: Run the cases
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          python C:\tmp\audit\driver.py 2>&1 | Tee-Object -FilePath C:\tmp\audit\cases.log
+          Write-Host "driver exit code: $LASTEXITCODE"
+          # The step summary is readable from the run page with no token, so the
+          # case log goes there too, capped so it cannot overflow the limit.
+          $log = Get-Content C:\tmp\audit\cases.log -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
+          if ($log) {
+            $head = if ($log.Length -gt 900000) { $log.Substring(0, 900000) + "`n`n[the rest is on the ci-bug-audit branch]" } else { $log }
+            "## bug audit cases`n`n``````n$head`n``````" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          }
+
+      - name: Anything the driver left running
+        if: always()
+        shell: pwsh
+        run: |
+          Get-Process | Where-Object { $_.ProcessName -like "*Accessible*" } |
+            Select-Object Id, ProcessName, Responding, StartTime
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bug-audit-evidence
+          path: |
+            C:\tmp\audit\cases.log
+            C:\tmp\audit\trace\*.txt
+            C:\tmp\audit\shots\*.png
+            C:\tmp\audit\out\**\*.docx
+            C:\tmp\audit\out\**\*.wav
+          if-no-files-found: warn

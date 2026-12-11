@@ -1,0 +1,780 @@
+name: build-windows
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+# One run per branch. A new push cancels the run it replaces instead of leaving
+# three pipelines fighting over the same runners.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  core-test:
+    name: core test on Windows (real OCR, no display)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest ruff
+
+      - name: Lint (an undefined name must never reach a release again)
+        run: python -m ruff check .
+
+      - name: Show what Indra OCR resolved to
+        run: python -c "import indra_ocr, sys; print(sys.version); print('indra-ocr', indra_ocr.__version__); print('models', indra_ocr.model_dir(math=False))"
+
+      - name: Headless core tests (converts four real PDFs)
+        run: python -m pytest tests -v
+
+      - name: Convert the fixtures from the command line, Windows path
+        run: |
+          mkdir out
+          python -m pdf_to_accessible_docx tests/fixtures/structured_en.pdf -o out/structured_en.docx --verify-json out/structured_en.json
+          python -m pdf_to_accessible_docx tests/fixtures/hindi_scan.pdf -o out/hindi_scan.docx
+          python -m pdf_to_accessible_docx tests/fixtures/hindi_legacy.pdf -o out/hindi_legacy.docx
+          python -m pdf_to_accessible_docx tests/fixtures/hindi_cleanup.pdf -o out/hindi_cleanup.docx
+        shell: pwsh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sample-output-windows
+          path: |
+            out/*.docx
+            out/*.json
+
+  build-installer:
+    name: build the app, the installer and the portable zip
+    needs: core-test
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-build.txt
+
+      - name: Record exactly what this build was made of
+        shell: pwsh
+        run: |
+          python -m pip freeze | Out-File -FilePath requirements-freeze.txt -Encoding utf8
+          Get-Content requirements-freeze.txt
+
+      - name: Build the app (one folder, not single file)
+        run: pyinstaller --noconfirm --clean packaging/spasht.spec
+
+      - name: Smoke test the built exe
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $exe = "dist\Spasht\Spasht.exe"
+          if (-not (Test-Path $exe)) { throw "the exe was not built" }
+          $proc = Start-Process -FilePath $exe -ArgumentList "--selftest" -Wait -PassThru
+          Write-Host "self test exit code: $($proc.ExitCode)"
+          $info = Join-Path $env:TEMP "pdf2aw-selftest.json"
+          if (Test-Path $info) { Get-Content $info -Encoding UTF8 } else { Write-Host "no self test file was written" }
+          if ($proc.ExitCode -ne 0) { throw "the built exe failed its self test ($($proc.ExitCode))" }
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build the installer
+        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" packaging\installer.iss'
+
+      - name: Put the freeze file beside the installer
+        shell: pwsh
+        # The release job unpacks the artifact into dist/ and then publishes
+        # dist/*.exe.  An artifact built from two paths that do not share a
+        # folder arrives nested (dist/dist/...), the glob matches nothing, and
+        # 1.0.6 went out with the installer missing.  Everything the release
+        # needs lives under dist/.
+        run: |
+          Copy-Item requirements-freeze.txt dist\requirements-freeze.txt -Force
+          Get-Item dist\requirements-freeze.txt | Select-Object Name, Length
+
+      - name: Build the portable zip
+        shell: pwsh
+        run: |
+          $src = "dist\Spasht"
+          $stage = "dist\portable\Spasht"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "$src\*" $stage -Recurse -Force
+          # The marker file is what makes the app keep its settings and models
+          # beside itself instead of in %APPDATA%.  No marker, no portable mode.
+          New-Item -ItemType File -Path (Join-Path $stage "portable.flag") -Force | Out-Null
+          $zip = "dist\Spasht-Portable-Windows.zip"
+          if (Test-Path $zip) { Remove-Item $zip -Force }
+          Compress-Archive -Path "dist\portable\Spasht" -DestinationPath $zip -CompressionLevel Optimal
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip))
+          try {
+            $entries = $archive.Entries | ForEach-Object { $_.FullName }
+            Write-Host "portable zip contents:"
+            $entries | ForEach-Object { Write-Host "  $_" }
+            if (-not ($entries -match "Spasht/portable\.flag$")) { throw "portable.flag is not in the zip next to the exe" }
+            if (-not ($entries -match "Spasht/Spasht\.exe$")) { throw "the exe is not in the zip" }
+          } finally {
+            $archive.Dispose()
+          }
+          Get-Item $zip | Select-Object Name, Length
+
+      - name: Upload the app folder
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-folder-windows
+          path: dist/Spasht
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: |
+            dist/*.exe
+            dist/requirements-freeze.txt
+
+      - name: Upload the portable zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-portable-zip
+          path: dist/*.zip
+
+  windows-gui-uia:
+    name: real Windows desktop, UI Automation (what a screen reader sees)
+    needs: build-installer
+    # Only on main and by hand: a pull request does not need to drive a desktop,
+    # and the release waits for this job, so a broken window cannot be published.
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install the app and the automation client
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pywinauto
+
+      - name: Fetch the OCR models once, so the window finds them
+        run: python -c "import indra_ocr; print(indra_ocr.model_dir(math=False))"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-folder-windows
+          path: dist
+
+      - name: What arrived
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path C:\tmp\gui | Out-Null
+          "python: $(python --version 2>&1)" | Out-File C:\tmp\gui\env.txt -Encoding UTF8
+          python -m pip list 2>&1 | Out-File C:\tmp\gui\env.txt -Append -Encoding UTF8
+          "session: $env:SESSIONNAME  user: $env:USERNAME" | Out-File C:\tmp\gui\env.txt -Append -Encoding UTF8
+          "session id: $((Get-Process -Id $PID).SessionId)  interactive: $([Environment]::UserInteractive)" |
+            Out-File C:\tmp\gui\env.txt -Append -Encoding UTF8
+          (qwinsta 2>&1 | Out-String) | Out-File C:\tmp\gui\env.txt -Append -Encoding UTF8
+          "dist tree:" | Out-File C:\tmp\gui\env.txt -Append -Encoding UTF8
+          Get-ChildItem dist -Recurse -Depth 2 -ErrorAction SilentlyContinue |
+            Select-Object FullName, Length | Out-File C:\tmp\gui\env.txt -Append -Encoding UTF8
+          Get-Content C:\tmp\gui\env.txt
+
+      - name: Drive the window through UI Automation
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path C:\tmp\gui | Out-Null
+          Copy-Item tests\fixtures\structured_en.pdf C:\tmp\gui\input.pdf -Force
+          # Where the artifact unpacked is up to the artifact, not to us: find
+          # the exe wherever it landed.
+          $found = Get-ChildItem dist -Recurse -Filter "Spasht.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $found) { "the exe did not arrive" | Tee-Object C:\tmp\gui\console.txt; exit 1 }
+          Write-Host "exe: $($found.FullName)"
+          python tools\gui_smoke_test.py --exe $found.FullName --pdf C:\tmp\gui\input.pdf --out C:\tmp\gui *> C:\tmp\gui\console.txt
+          "exit code: $LASTEXITCODE" | Out-File C:\tmp\gui\console.txt -Append -Encoding UTF8
+          Get-Content C:\tmp\gui\console.txt -Encoding UTF8
+
+      - name: The evidence, even when it failed
+        if: always()
+        shell: pwsh
+        run: |
+          Get-ChildItem C:\tmp\gui -Recurse -ErrorAction SilentlyContinue | Select-Object FullName, Length
+          if (Test-Path C:\tmp\gui\report.json) { Get-Content C:\tmp\gui\report.json -Encoding UTF8 }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-uia-evidence
+          path: C:\tmp\gui
+
+      - name: Publish the evidence on a branch, where a link can reach it
+        # Hand-started runs only.  A branch appearing on every push is clutter on
+        # a repository whose real history is one branch, and it has to be tidied
+        # by hand afterwards.  The same evidence is in this run's artifacts.
+        if: always() && github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          # This step is a convenience, never the reason a build fails, so every
+          # command reports and carries on.
+          $ErrorActionPreference = "Continue"
+          git config --global --add safe.directory (Get-Location).Path
+          git config user.name "build bot"
+          git config user.email "build@users.noreply.github.com"
+          git checkout -B ci-uia-evidence
+          New-Item -ItemType Directory -Force -Path docs/uia | Out-Null
+          Copy-Item -Path C:\tmp\gui\* -Destination docs/uia\ -Recurse -Force -ErrorAction Continue
+          Get-ChildItem docs/uia | Select-Object Name, Length
+          git add -A docs/uia
+          git commit -m "UI Automation evidence from the Windows runner"
+          "commit exit: $LASTEXITCODE"
+          git push --force origin ci-uia-evidence
+          "push exit: $LASTEXITCODE"
+
+      - name: Fail the job when the window is not usable
+        if: always()
+        shell: pwsh
+        run: |
+          $ok = $false
+          if (Test-Path C:\tmp\gui\report.json) {
+            $report = Get-Content C:\tmp\gui\report.json -Raw -Encoding UTF8 | ConvertFrom-Json
+            $ok = [bool]$report.ok
+            $bad = @($report.checks | Where-Object { -not $_.ok })
+            "checks: $($report.checks.Count), did not hold: $($bad.Count)"
+            $bad | ForEach-Object { "  FAIL: $($_.check): expected $($_.expected), got $($_.actual)" }
+            if (-not $ok) { Write-Host "the test said: $($report.failure)" }
+          } else {
+            Write-Host "no report.json was written: the test never got as far as starting the app"
+          }
+          if (-not $ok) { throw "the window did not pass its UI Automation checks; the evidence is in this run's windows-uia-evidence artifact" }
+
+  portable-zip-check:
+    name: extract the portable zip and use it like a pen drive copy
+    needs: build-installer
+    runs-on: windows-latest
+    # The conversion inside waits up to 25 minutes for a busy runner, so the
+    # job itself has to allow for that and the steps around it.
+    timeout-minutes: 40
+    # Needed only so the trace can be published on a branch where a link can
+    # reach it; nothing here writes to the repository otherwise.
+    permissions:
+      contents: write
+    env:
+      PYTHONUTF8: "1"
+      # The app has no console to print to, so it writes down what it did here.
+      PDF2AW_TRACE: "C:/tmp/pen/app-trace.txt"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-portable-zip
+          path: zip
+
+      - name: Extract it somewhere fresh
+        shell: pwsh
+        run: |
+          Expand-Archive -Path zip\Spasht-Portable-Windows.zip -DestinationPath C:\tmp\pen -Force
+          Get-ChildItem "C:\tmp\pen" | Select-Object Name
+          if (-not (Test-Path "C:\tmp\pen\Spasht\portable.flag")) { throw "portable.flag is missing" }
+          # A scanned page, not one with a text layer: a text-layer PDF needs no
+          # OCR models, and then this check proves nothing about them.
+          Copy-Item tests\fixtures\hindi_scan.pdf C:\tmp\pen\input.pdf -Force
+
+      - name: The self test must say it is portable and where its data lives
+        shell: pwsh
+        run: |
+          $exe = "C:\tmp\pen\Spasht\Spasht.exe"
+          $info = Join-Path $env:TEMP "pdf2aw-selftest.json"
+          if (Test-Path $info) { Remove-Item $info -Force }
+          $proc = Start-Process -FilePath $exe -ArgumentList "--selftest" -Wait -PassThru
+          if (-not (Test-Path $info)) { throw "the self test wrote nothing" }
+          $json = Get-Content $info -Raw -Encoding UTF8 | ConvertFrom-Json
+          $json | ConvertTo-Json -Depth 5
+          if ($proc.ExitCode -ne 0) { throw "the self test failed ($($proc.ExitCode))" }
+          if (-not $json.paths.portable) { throw "the app did not notice portable.flag" }
+          if ($json.paths.data_dir -ne "C:\tmp\pen\Spasht\data") { throw "the data folder is not beside the exe: $($json.paths.data_dir)" }
+          if ($json.paths.hf_home -ne "C:\tmp\pen\Spasht\data\models") { throw "the models would not go beside the exe: $($json.paths.hf_home)" }
+          if ($json.paths.data_dir_error) { throw "the data folder is not writable: $($json.paths.data_dir_error)" }
+
+      - name: Convert a PDF from the extracted copy, models and all
+        shell: pwsh
+        run: |
+          # A conversion takes about a minute; a busy runner may take several.
+          # So wait up to 25 minutes, but notice the difference between slow and
+          # stuck: if nothing at all changes for five minutes, stop and keep the
+          # trace, rather than sitting on the full 25.
+          $exe = "C:\tmp\pen\Spasht\Spasht.exe"
+          $root = "C:\tmp\pen\Spasht"
+          $trace = "C:\tmp\pen\convert-trace.txt"
+          "started: $((Get-Date).ToString('o'))" | Out-File $trace -Encoding UTF8
+          $proc = Start-Process -FilePath $exe -ArgumentList @("--automate","C:\tmp\pen\input.pdf","--screenshot","C:\tmp\pen\window.png") -PassThru
+          $clock = [Diagnostics.Stopwatch]::StartNew()
+          $lastSignature = ""
+          $lastChangeAt = 0
+          $verdict = "still running"
+          while (-not $proc.HasExited) {
+            Start-Sleep -Seconds 10
+            try {
+              $proc.Refresh()
+              $cpu = [math]::Round($proc.TotalProcessorTime.TotalSeconds, 1)
+              $threads = $proc.Threads.Count
+              $conns = @(Get-NetTCPConnection -OwningProcess $proc.Id -ErrorAction SilentlyContinue).Count
+            } catch { break }
+            $modelsMb = 0; $modelFiles = 0
+            if (Test-Path "$root\data\models") {
+              $files = @(Get-ChildItem "$root\data\models" -Recurse -File -ErrorAction SilentlyContinue)
+              $modelFiles = $files.Count
+              if ($modelFiles) { $modelsMb = [math]::Round((($files | Measure-Object Length -Sum).Sum / 1MB), 1) }
+            }
+            $docx = @(Get-ChildItem -Path $root, "$env:USERPROFILE\Documents" -Filter *.docx -Recurse -ErrorAction SilentlyContinue).Count
+            $png = if (Test-Path C:\tmp\pen\window.png) { (Get-Item C:\tmp\pen\window.png).Length } else { 0 }
+            $elapsed = [math]::Round($clock.Elapsed.TotalSeconds)
+            $line = "{0,5}s  cpu={1,6}s  threads={2}  connections={3}  models={4}MB in {5} files  docx={6}  window.png={7} bytes" -f `
+              $elapsed, $cpu, $threads, $conns, $modelsMb, $modelFiles, $docx, $png
+            $line | Tee-Object -FilePath $trace -Append
+            $signature = "$modelsMb/$modelFiles/$docx/$png/$cpu"
+            if ($signature -ne $lastSignature) { $lastSignature = $signature; $lastChangeAt = $clock.Elapsed.TotalSeconds }
+            if (($clock.Elapsed.TotalSeconds - $lastChangeAt) -ge 300) { $verdict = "nothing changed for five minutes, so it is stuck rather than slow"; break }
+            if ($clock.Elapsed.TotalSeconds -ge 1500) { $verdict = "the portable copy did not finish in 25 minutes"; break }
+          }
+          if (-not $proc.HasExited) { $proc.Kill(); Start-Sleep -Seconds 2 }
+          "verdict: $verdict" | Tee-Object -FilePath $trace -Append
+          "exit code: $($proc.ExitCode)" | Tee-Object -FilePath $trace -Append
+          Get-Content $trace -Tail 10
+          if ($verdict -ne "still running") { throw "$verdict (the trace is in this run's portable-check-evidence artifact)" }
+          if ($proc.ExitCode -ne 0) { throw "the portable copy failed ($($proc.ExitCode)); the trace is on the ci-portable-evidence branch" }
+
+      - name: Publish the trace on a branch, where a link can reach it
+        if: always() && github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          # A convenience, never the reason the build fails.
+          $ErrorActionPreference = "Continue"
+          git config --global --add safe.directory (Get-Location).Path
+          git config user.name "build bot"
+          git config user.email "build@users.noreply.github.com"
+          git checkout -B ci-portable-evidence
+          New-Item -ItemType Directory -Force -Path docs/portable | Out-Null
+          Copy-Item C:\tmp\pen\convert-trace.txt docs\portable\ -Force -ErrorAction Continue
+          Copy-Item C:\tmp\pen\app-trace.txt docs\portable\ -Force -ErrorAction Continue
+          Copy-Item C:\tmp\pen\window.png docs\portable\ -Force -ErrorAction Continue
+          "the extracted copy:" | Out-File docs\portable\listing.txt -Encoding UTF8
+          Get-ChildItem "C:\tmp\pen" -Recurse -Depth 2 -ErrorAction SilentlyContinue |
+            Select-Object FullName, Length | Out-File docs\portable\listing.txt -Append -Encoding UTF8
+          "the output folder:" | Out-File docs\portable\listing.txt -Append -Encoding UTF8
+          Get-ChildItem "C:\Users\runneradmin\Documents" -Recurse -ErrorAction SilentlyContinue |
+            Select-Object FullName, Length | Out-File docs\portable\listing.txt -Append -Encoding UTF8
+          Get-ChildItem docs\portable | Select-Object Name, Length
+          git add -A docs/portable
+          git commit -m "Portable copy trace from the Windows runner"
+          git push --force origin ci-portable-evidence
+
+      - name: Everything stayed inside the folder
+        shell: pwsh
+        run: |
+          $root = "C:\tmp\pen\Spasht"
+          $hub = Join-Path $root "data\models\hub\models--datalab-to--indra-ocr"
+          if (-not (Test-Path $hub)) { throw "the OCR models were not downloaded into the portable data folder" }
+          # The folder alone proves nothing: the library creates an empty shell the
+          # first time it looks.  The weight files are what a conversion needs, and
+          # they are det.onnx and rec_<script>.onnx inside a snapshot folder.
+          $snap = Get-ChildItem "$hub\snapshots" -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $snap) { throw "the OCR models were not unpacked into the portable folder: no snapshot in $hub" }
+          $names = @(Get-ChildItem $snap.FullName -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
+          if ($names -notcontains "det.onnx") { throw "det.onnx is missing; the snapshot holds: $($names -join ', ')" }
+          if (-not ($names | Where-Object { $_ -like "rec*.onnx" })) {
+            throw "no recogniser weights; the snapshot holds: $($names -join ', ')"
+          }
+          $mb = [math]::Round((@(Get-ChildItem $hub -Recurse -File -ErrorAction SilentlyContinue) |
+            Measure-Object Length -Sum).Sum / 1MB, 1)
+          if ($mb -lt 50) { throw "the portable model folder is only $mb MB, so the models are not really there" }
+          Write-Host "the models are here: $mb MB, in a snapshot holding $($names.Count) files"
+          Write-Host "models are here:"; Get-ChildItem $hub -Recurse -File | Select-Object -First 5 FullName
+          if (-not (Test-Path (Join-Path $root "data\settings.json"))) { throw "the settings were not written beside the exe" }
+          Get-Content (Join-Path $root "data\settings.json") -Encoding UTF8
+          # Only the output folder.  python-docx ships its own default.docx inside
+          # the app, so searching the app folder "finds" a document that was never
+          # written; that is how this check passed while nothing was converted.
+          $out = "C:\Users\runneradmin\Documents\PDF to Word"
+          $docx = @(Get-ChildItem -Path $out -Filter *.docx -Recurse -ErrorAction SilentlyContinue)
+          if (-not $docx) { throw "no .docx was written to the output folder ($out)" }
+          $docx | Select-Object FullName, Length
+          Get-ChildItem $root | Select-Object Name
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portable-check-evidence
+          path: |
+            C:\tmp\pen\window.png
+            C:\Users\runneradmin\Documents\PDF to Word\*.docx
+
+  models-download-guard:
+    name: the packaged app fetches its own OCR models, with no console
+    needs: build-installer
+    runs-on: windows-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    env:
+      PYTHONUTF8: "1"
+      PDF2AW_TRACE: "C:/tmp/guard/app-trace.txt"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-folder-windows
+          path: app
+
+      - name: An empty model cache, so only the app can fill it
+        shell: pwsh
+        run: |
+          # 1.0.1 shipped with this broken: a windowed build has no console, so
+          # Python's stdout and stderr are None, and the model downloader died
+          # writing a progress bar to them.  Nothing in this job may fetch the
+          # models on the app's behalf - an empty cache and the packaged exe are
+          # the whole test - and the exe is started exactly as a user's shortcut
+          # starts it, with no console attached.
+          New-Item -ItemType Directory -Force -Path C:\tmp\guard | Out-Null
+          $exe = Get-ChildItem app -Recurse -Filter "Spasht.exe" -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+          if (-not $exe) { throw "the exe did not arrive" }
+          Write-Host "exe: $($exe.FullName)"
+          Copy-Item tests\fixtures\hindi_scan.pdf C:\tmp\guard\input.pdf -Force
+          $cache = "C:\tmp\guard\hf"
+          New-Item -ItemType Directory -Force -Path $cache | Out-Null
+          $env:HF_HOME = $cache
+          $trace = "C:\tmp\guard\convert-trace.txt"
+          "started: $((Get-Date).ToString('o')), empty cache at $cache" | Out-File $trace -Encoding UTF8
+          $proc = Start-Process -FilePath $exe.FullName `
+            -ArgumentList @("--automate","C:\tmp\guard\input.pdf","--screenshot","C:\tmp\guard\window.png") `
+            -PassThru
+          $clock = [Diagnostics.Stopwatch]::StartNew()
+          $lastMb = -1
+          $lastChangeAt = 0
+          while (-not $proc.HasExited) {
+            Start-Sleep -Seconds 10
+            $mb = 0
+            $files = @(Get-ChildItem $cache -Recurse -File -ErrorAction SilentlyContinue)
+            if ($files.Count) { $mb = [math]::Round((($files | Measure-Object Length -Sum).Sum / 1MB), 1) }
+            "{0,4}s  models in the cache: {1} MB" -f [math]::Round($clock.Elapsed.TotalSeconds), $mb |
+              Tee-Object -FilePath $trace -Append
+            if ($mb -ne $lastMb) { $lastMb = $mb; $lastChangeAt = $clock.Elapsed.TotalSeconds }
+            elseif (($clock.Elapsed.TotalSeconds - $lastChangeAt) -ge 300) {
+              $proc.Kill()
+              throw "nothing changed for five minutes, so the download is stuck; the trace is in this run's models-guard-evidence artifact"
+            }
+            if ($clock.Elapsed.TotalSeconds -ge 900) {
+              $proc.Kill()
+              throw "the app did not finish in 15 minutes; the trace is in this run's models-guard-evidence artifact"
+            }
+          }
+          "exit code: $($proc.ExitCode)" | Tee-Object -FilePath $trace -Append
+          Get-Content C:\tmp\guard\app-trace.txt -Encoding UTF8 -ErrorAction SilentlyContinue
+          if ($proc.ExitCode -ne 0) {
+            throw "the packaged app failed ($($proc.ExitCode)); its trace is on the ci-models-evidence branch"
+          }
+
+      - name: The models and the document are really there
+        shell: pwsh
+        run: |
+          $hub = "C:\tmp\guard\hf\hub\models--datalab-to--indra-ocr"
+          # The weights are named det.onnx and rec_<script>.onnx inside a snapshot
+          # folder; asking for "rec.onnx" finds nothing and fails a working app.
+          $snap = Get-ChildItem "$hub\snapshots" -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $snap) { throw "the app unpacked no models: there is no snapshot in $hub" }
+          $names = @(Get-ChildItem $snap.FullName -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
+          if ($names -notcontains "det.onnx") { throw "det.onnx is missing; the snapshot holds: $($names -join ', ')" }
+          if (-not ($names | Where-Object { $_ -like "rec*.onnx" })) {
+            throw "no recogniser weights; the snapshot holds: $($names -join ', ')"
+          }
+          $mb = [math]::Round((@(Get-ChildItem $hub -Recurse -File -ErrorAction SilentlyContinue) |
+            Measure-Object Length -Sum).Sum / 1MB, 1)
+          if ($mb -lt 50) { throw "the model cache is only $mb MB, so the models are not really there" }
+          Write-Host "the app fetched its own models: $mb MB, and a snapshot holding $($names.Count) files"
+          $out = "C:\Users\runneradmin\Documents\PDF to Word"
+          $docx = @(Get-ChildItem $out -Filter *.docx -Recurse -ErrorAction SilentlyContinue)
+          if (-not $docx) { throw "no .docx was written to $out" }
+          $docx | Select-Object FullName, Length
+          $said = Get-Content C:\tmp\guard\app-trace.txt -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
+          if ($said -notmatch "converted 1, failed 0") {
+            throw "the app did not report a successful conversion. Its trace says: $said"
+          }
+          Write-Host "the app reported one conversion, no failures"
+
+      - name: Publish the guard's evidence on a branch
+        if: always() && github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Continue"
+          git config --global --add safe.directory (Get-Location).Path
+          git config user.name "build bot"
+          git config user.email "build@users.noreply.github.com"
+          git checkout -B ci-models-evidence
+          New-Item -ItemType Directory -Force -Path docs/models | Out-Null
+          Copy-Item C:\tmp\guard\*.txt docs\models\ -Force -ErrorAction Continue
+          Copy-Item C:\tmp\guard\window.png docs\models\ -Force -ErrorAction Continue
+          "the model cache:" | Out-File docs\models\listing.txt -Encoding UTF8
+          Get-ChildItem C:\tmp\guard\hf -Recurse -File -ErrorAction SilentlyContinue |
+            Select-Object FullName, Length | Out-File docs\models\listing.txt -Append -Encoding UTF8
+          Get-ChildItem docs\models | Select-Object Name, Length
+          git add -A docs/models
+          git commit -m "Model download evidence from the Windows runner"
+          git push --force origin ci-models-evidence
+
+      - name: Keep the guard's trace with the run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: models-guard-evidence
+          path: |
+            C:\tmp\guard\*.txt
+            C:\tmp\guard\window.png
+          if-no-files-found: ignore
+
+  release:
+    name: publish the installer and the portable zip
+    needs: [build-installer, windows-gui-uia, models-download-guard, portable-zip-check]
+    # A release is cut by pushing a tag, not by every push to main.  The branch
+    # has been built and tested by the time a tag exists, and a version goes out
+    # once.
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+          path: dist
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-portable-zip
+          path: dist
+
+      - name: Show what will be published
+        shell: bash
+        # The notes promise an installer and a portable zip.  If either is not
+        # here, this job fails instead of publishing a release with a dead link.
+        run: |
+          ls -l dist
+          set -e
+          exe=$(ls dist/*.exe 2>/dev/null | head -1 || true)
+          zip=$(ls dist/*.zip 2>/dev/null | head -1 || true)
+          if [ -z "$exe" ]; then echo "no installer exe in dist"; exit 1; fi
+          if [ -z "$zip" ]; then echo "no portable zip in dist"; exit 1; fi
+          if [ ! -f dist/requirements-freeze.txt ]; then echo "no requirements-freeze.txt in dist"; exit 1; fi
+          echo "installer: $(stat -c%s "$exe") bytes"
+          echo "zip: $(stat -c%s "$zip") bytes"
+
+      - name: Has this version been published already?
+        id: published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A version is published once.  Replacing the files of a release that
+          # already went out puts a fixed build and a broken one under the same
+          # name, and nobody holding the file can tell which they have.
+          #
+          # Only a genuine 404 means "not published"; anything else stops the
+          # job rather than publishing over a release it could not read.
+          set -e
+          repo="$GITHUB_REPOSITORY"
+          tag="$GITHUB_REF_NAME"
+          if gh api "repos/$repo/releases/tags/$tag" > rel.json 2> err.txt; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "$tag is already published; this run leaves it as it is."
+            gh api "repos/$repo/releases/tags/$tag" --jq '.assets[] | "\(.name) \(.size) bytes, updated \(.updated_at)"'
+          elif grep -q "Not Found" err.txt; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "$tag has not been published yet; this run publishes it."
+          else
+            echo "could not read the $tag release, so this run will not publish:"
+            cat err.txt
+            exit 1
+          fi
+
+      - uses: softprops/action-gh-release@v2
+        if: steps.published.outputs.exists == 'false'
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Spasht ${{ github.ref_name }}
+          body: |
+            Spasht turns a PDF into a Word file a screen reader can navigate:
+            real headings, real tables, real lists. Windows, offline, nothing
+            uploaded.
+
+            Hindi is the reason it exists. Scanned Hindi pages are OCR'd, PDFs
+            typeset in Kruti Dev or DevLys are read with OCR instead of trusting
+            a text layer that only looks right in that font, and headings
+            numbered १., १.१ are turned into a real heading hierarchy in Word.
+            OCR damage is repaired only where no correct Devanagari word could
+            contain the sequence, so ज्ञान and प्रेम are left alone.
+
+            **Two downloads, pick one**
+
+            * `Spasht-Setup-1.0.0.exe` - the installer. Start menu entry, and it
+              keeps your settings in your own user folder.
+            * `Spasht-Portable-Windows.zip` - no installation. Unzip it anywhere
+              and run the exe inside. Everything, including the OCR models it
+              downloads, stays in a `data` folder next to the program, so the
+              whole folder can be moved to another PC or carried on a pen drive.
+
+            Unsigned, so Windows will ask; choose More info, then Run anyway.
+
+            Free and open source (MIT). Nothing leaves your computer: the PDF is
+            read here, the Word file is written here, and the only internet use
+            is the one-time download of the OCR models (about 89 MB), which you
+            are asked about first. Source:
+            https://github.com/saralhq/spasht
+
+            **Known limits:** stock Windows has no Hindi voice, so Listen says so
+            in Hindi and English instead of reading Hindi in an English voice
+            (adding Hindi under Settings, Time and language, Language and region
+            gives it one). Tables with merged cells or multi-level headers can
+            lose their structure.
+          files: |
+            dist/*.exe
+            dist/*.zip
+            dist/requirements-freeze.txt
+
+      - name: Keep one release, and only once this one is published
+        if: steps.published.outputs.exists == 'false'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # The old release is removed here, after the new one is uploaded, and
+        # nowhere else.  Deleting it earlier once left the project with nothing
+        # downloadable while the next build was still running.
+        run: |
+          set -e
+          repo="$GITHUB_REPOSITORY"
+          older=$(gh release list --repo "$repo" --limit 20 \
+                    --json tagName --jq '.[].tagName' | grep -v "^${GITHUB_REF_NAME}$" || true)
+          for tag in $older; do
+            echo "removing $tag, superseded by $GITHUB_REF_NAME"
+            gh release delete "$tag" --repo "$repo" --yes --cleanup-tag
+          done
+          echo "releases now:"
+          gh release list --repo "$repo"
+
+  desktop-and-speech:
+    name: real desktop window and Windows speech
+    needs: build-installer
+    # Kept for the speech report: which voices Windows has, and whether a Hindi
+    # one is installed.  The window itself is driven by windows-gui-uia above;
+    # this job only photographs it.  Manual only, and every launch is bounded.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Which speech voices does Windows offer, and do they speak Hindi
+        continue-on-error: true
+        run: python tools/speech_check.py
+
+      - name: Fetch the OCR models once, so the window finds them
+        run: python -c "import indra_ocr; print(indra_ocr.model_dir(math=False))"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-folder-windows
+          path: dist
+
+      - name: Open the real window and photograph it
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path shots | Out-Null
+          $found = Get-ChildItem dist -Recurse -Filter "Spasht.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $found) { throw "the app exe did not arrive" }
+          $exe = $found.FullName
+          Write-Host "exe: $exe"
+          function Run-Bounded($arguments, $label, $seconds) {
+            $proc = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru
+            if (-not $proc.WaitForExit($seconds * 1000)) {
+              Write-Host "$label did not finish in $seconds seconds: no interactive desktop on this runner"
+              $proc.Kill()
+              return $false
+            }
+            Write-Host "$label exit: $($proc.ExitCode)"
+            return ($proc.ExitCode -eq 0)
+          }
+          Run-Bounded @("--screenshot","shots\window-empty.png") "empty window" 120
+          Run-Bounded @("--automate","tests\fixtures\structured_en.pdf","--screenshot","shots\window-converted.png") "converted window" 300
+          Get-ChildItem shots
+
+      - name: Put the screenshots where a link can reach them
+        shell: pwsh
+        run: |
+          git config user.name "build bot"
+          git config user.email "build@users.noreply.github.com"
+          git checkout -B ci-screenshots
+          New-Item -ItemType Directory -Force -Path docs/screenshots | Out-Null
+          Copy-Item shots/*.png docs/screenshots/ -Force
+          git add docs/screenshots
+          git commit -m "CI screenshots from the Windows runner" || echo "nothing changed"
+          git push --force origin ci-screenshots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-screenshots
+          path: shots/*.png

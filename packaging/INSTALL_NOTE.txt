@@ -1,0 +1,63 @@
+﻿Spasht
+======
+
+This app is free and open source. The full source code is here:
+
+    https://github.com/saralhq/spasht
+
+Nothing leaves your computer. There is no account and no cloud service. Your
+PDF is read on this machine, the Word file is written on this machine, and the
+only time the app uses the internet is the one-time download of the OCR models
+(about 89 MB), which you are asked about first. After that it works offline.
+
+It turns a PDF into a Word file that a screen reader can read properly: real
+heading levels, real tables with a marked header row, real lists, a document
+title and the document language.
+
+Two things worth knowing on the first run:
+
+  * Every button carries its shortcut in its own label, and F1 lists them all.
+    The app repairs Hindi sequences that no word can contain and leaves every
+    other word exactly as the OCR read it, because the same shapes make real
+    words: ज्ञान, प्रेम and शास्त्र are correct.
+  * The OCR models are the only download. "Not now" is a real answer; the
+    Convert menu can fetch them later.
+
+This app is free software under the MIT licence, (c) 2026 Abhishek Kumawat.
+
+What has been tested: the Windows build tests prove that the packaged app starts,
+loads everything and converts a PDF, and that the portable zip does the same from
+a fresh folder with its own models. The window is driven on a Windows desktop by
+an automated accessibility test (UI Automation), the same tree a screen reader
+reads: 37 checks cover every button and its shortcut, all seven tab stops, F1,
+Ctrl+O, Ctrl+Enter, the first-run dialog and the live status through a whole
+conversion.
+
+------------------------------------------------------------
+
+यह ऐप पूरी तरह मुफ़्त और ओपन सोर्स है। पूरा सोर्स कोड यहाँ है:
+
+    https://github.com/saralhq/spasht
+
+आपका कोई भी डेटा इस कंप्यूटर से बाहर नहीं जाता। कोई अकाउंट नहीं, कोई क्लाउड
+नहीं। पीडीएफ़ इसी कंप्यूटर पर पढ़ी जाती है और वर्ड फ़ाइल भी इसी कंप्यूटर पर
+बनती है। इंटरनेट की ज़रूरत सिर्फ़ एक बार होती है, जब ओसीआर मॉडल (लगभग 89
+मेगाबाइट) डाउनलोड होते हैं, और उससे पहले आपसे पूछा जाता है। उसके बाद ऐप
+बिना इंटरनेट के काम करता है।
+
+पहली बार चलाते समय दो बातें:
+
+  * हर बटन पर उसका शॉर्टकट भी लिखा है और F1 से सारे शॉर्टकट दिखते हैं। ऐप सिर्फ़
+    वे अक्षर-समूह ठीक करता है जो किसी सही शब्द में हो ही नहीं सकते; बाकी सब
+    वैसा ही रहता है, क्योंकि ज्ञान, प्रेम और शास्त्र सही शब्द हैं।
+  * ओसीआर मॉडल ही एकमात्र डाउनलोड हैं। "Not now" भी सही जवाब है; बाद में
+    Convert मेन्यू से डाउनलोड कर सकते हैं।
+
+यह ऐप MIT लाइसेंस के तहत मुफ़्त है, (c) 2026 अभिषेक कुमावत।
+
+क्या जाँचा गया है: विंडोज़ बिल्ड टेस्ट से साबित होता है कि पैकेज किया हुआ ऐप
+चलता है, सब कुछ लोड करता है और पीडीएफ़ बदलता है, और पोर्टेबल ज़िप नए फ़ोल्डर से
+अपने ही मॉडल के साथ वही करता है। विंडो को विंडोज़ डेस्कटॉप पर UI Automation से
+चलाकर 37 जाँचें पूरी होती हैं: हर बटन और उसका शॉर्टकट, सातों टैब स्टॉप, F1,
+Ctrl+O, Ctrl+Enter, पहली बार दिखने वाला डायलॉग, और पूरे कन्वर्ज़न के दौरान
+बदलता स्टेटस। यह वही जानकारी है जो स्क्रीन रीडर पढ़ता है।
