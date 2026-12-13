@@ -17,6 +17,8 @@ import threading
 import time
 from pathlib import Path
 
+from .util import unwritable_chars
+
 HF_REPO = "datalab-to/indra-ocr"
 # Measured, not rounded: the 21 files this model set downloads add up to 89.1 MB.
 MODEL_MB_APPROX = 89
@@ -190,6 +192,18 @@ def _snapshot_path() -> Path:
                                   ignore_patterns=ignore))
 
 
+BROKEN_LAYER_MIN = 2
+
+
+def broken_text_layer(text):
+    """True when this text layer is a legacy font's broken character map.
+
+    A layer full of characters a Hindi or English page cannot contain is not
+    reading the page; it is reading the font's character map.
+    """
+    return unwritable_chars(text) >= BROKEN_LAYER_MIN
+
+
 class IndraEngine:
     """Streams Indra pages for one or more PDFs."""
 
@@ -200,6 +214,7 @@ class IndraEngine:
         self.math = math
         self.furniture = furniture
         self._conv = None
+        self._docs = {}
 
     def _converter(self):
         if self._conv is None:
@@ -215,11 +230,63 @@ class IndraEngine:
         return self._conv
 
     def iter_pages(self, pdf_path, max_pages=None, progress=None):
-        """Yield (index, page).  Pages are released as soon as they are used."""
+        """Yield (index, page).  Pages are released as soon as they are used.
+
+        A page whose text layer is a legacy font's broken character map is read
+        again from the picture alone, so the garbage the layer holds never
+        reaches the document.
+        """
         kwargs = {}
         if max_pages:
             kwargs["max_pages"] = max_pages
         for index, page in self._converter().convert(str(pdf_path), **kwargs):
+            if getattr(page, "source", "") in ("text", "hybrid"):
+                try:
+                    if broken_text_layer(self._layer_text(pdf_path, index)):
+                        reread = self._ocr_page(pdf_path, index)
+                        if reread is not None:
+                            page = reread
+                except Exception:
+                    pass
             yield index, page
             if progress:
                 progress(index + 1)
+
+    def _document(self, pdf_path):
+        key = str(pdf_path)
+        if self._docs.get(key) is None:
+            import pypdfium2 as pdfium
+
+            self._docs[key] = pdfium.PdfDocument(key)
+        return self._docs[key]
+
+    def _layer_text(self, pdf_path, index):
+        """The PDF's own text for one page, as the layer holds it."""
+        page = self._document(pdf_path)[index]
+        textpage = page.get_textpage()
+        return textpage.get_text_bounded()
+
+    def _ocr_page(self, pdf_path, index):
+        """Read one page from its picture, ignoring the text layer entirely."""
+        import tempfile
+        from pathlib import Path
+
+        from .images import _png, _rgb_rows
+
+        page = self._document(pdf_path)[index]
+        bitmap = page.render(scale=max(1.0, self.dpi / 72.0))
+        width, height, rgb = _rgb_rows(bitmap)
+        with tempfile.TemporaryDirectory(prefix="spasht-page-") as folder:
+            image = Path(folder) / "page.png"
+            image.write_bytes(_png(width, height, rgb))
+            for _index, reread in self._converter().convert(str(image)):
+                return reread
+        return None
+
+    def close(self):
+        for doc in self._docs.values():
+            try:
+                doc.close()
+            except Exception:
+                pass
+        self._docs = {}
