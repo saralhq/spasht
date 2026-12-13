@@ -400,6 +400,16 @@ class MainFrame(wx.Frame):
         models_page = self.pages.get("Download Models")
         if models_page is not None:
             models_page.refresh()
+        if failure:
+            # A download that failed must not run the continuation.  An
+            # automated run asks for the model from inside the conversion, so
+            # calling back into it would ask for the same model again and retry
+            # for ever, with no window for anyone to see it.
+            if then is not None and self.automated:
+                self.say("The %s download did not finish. %s"
+                         % (model.title, failure.get("error", "")), speak=False)
+                self.conversion_finished(False)
+            return
         if then is not None:
             try:
                 then()
