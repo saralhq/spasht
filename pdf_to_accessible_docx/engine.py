@@ -15,6 +15,7 @@ from __future__ import annotations
 import os
 import threading
 import time
+import weakref
 from pathlib import Path
 
 from .util import unwritable_chars
@@ -62,11 +63,15 @@ def model_cache_dir() -> Path:
 
 
 def _dir_size_mb(path: Path) -> float:
-    """Megabytes really downloaded: the blobs, not the links that point at them.
+    """Megabytes really on disk for a finished model set.
 
     A Hugging Face cache holds every file twice over, once in blobs and once as
     a link in a snapshot folder, so walking the whole cache reported 178 MB for
     an 89 MB download and the completion message contradicted the prompt.
+
+    This counts what has landed.  It is the wrong tool for a download in
+    flight, and using it for one is what made the progress number freeze: see
+    DownloadMeter below.
     """
     blobs = path / "blobs"
     root = blobs if blobs.is_dir() else path
@@ -78,6 +83,87 @@ def _dir_size_mb(path: Path) -> float:
             except OSError:
                 pass
     return round(total / 1e6, 1)
+
+
+class DownloadMeter:
+    """How many bytes the downloader itself has counted, and out of how many.
+
+    This replaces watching the model folder grow, which is what froze the
+    number at "21 of about 89 MB".  The folder only changes when a whole file
+    is finished: huggingface_hub streams a file into a temporary file, and with
+    its Xet storage the bytes are written into a shared chunk store outside the
+    model's own folder and the finished file appears in one step.  The small
+    files land first, the four big ones (15 to 19 MB each) do not, so the folder
+    sat at the 21.4 MB the small files add up to for the whole rest of the
+    download, and every tick said the same sentence with the same number.
+
+    The downloader counts every byte as it arrives, in its own progress bars,
+    and those bars are quiet when the app has no console to draw them on.  So
+    this wraps the bar class it is given: the counting happens whether or not
+    anything is drawn.
+    """
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._bars = {}
+
+    def bar_class(self):
+        """A tqdm class the downloader fills in as it goes."""
+        from huggingface_hub.utils import tqdm as hub_tqdm
+
+        meter = self
+
+        class MeteredBar(hub_tqdm):
+            def __init__(self, *args, **kwargs):
+                # The unit is read from the arguments, not the object: a bar
+                # that draws nothing never sets it.
+                self._metered = kwargs.get("unit") == "B"
+                initial = int(kwargs.get("initial") or 0)
+                super().__init__(*args, **kwargs)
+                if self._metered:
+                    meter._add(self, initial)
+
+            def update(self, n=1):
+                if getattr(self, "_metered", False):
+                    meter._count(self, n)
+                super().update(n)
+
+        return MeteredBar
+
+    def _add(self, bar, initial: int) -> None:
+        with self._lock:
+            self._bars[id(bar)] = [weakref.ref(bar), max(0, initial)]
+
+    def _count(self, bar, n) -> None:
+        try:
+            step = int(n or 0)
+        except (TypeError, ValueError):
+            return
+        with self._lock:
+            slot = self._bars.get(id(bar))
+            if slot is not None:
+                slot[1] += step
+
+    def snapshot(self):
+        """(bytes done, bytes expected).  Both 0 when nothing has been counted.
+
+        The downloader runs several bars at once and adds to their totals as it
+        queues each file, so the answer is the furthest any one bar has got,
+        never the sum of them.
+        """
+        with self._lock:
+            slots = list(self._bars.values())
+        done = expected = 0
+        for ref, counted in slots:
+            bar = ref()
+            if bar is None:
+                continue
+            done = max(done, counted)
+            try:
+                expected = max(expected, int(bar.total or 0))
+            except (TypeError, ValueError):
+                pass
+        return done, expected
 
 
 def folder_has_models(path) -> bool:
@@ -116,10 +202,48 @@ def models_present() -> bool:
         return False
 
 
-def download_models(progress=None, cancel=None) -> Path:
-    """Fetch the OCR models, reporting megabytes as they land.
+def _download_with_progress(meter) -> Path:
+    """Fetch the model files, hearing the downloader count them.
 
-    progress(fraction_or_None, message) is called about once a second.
+    The file list, the pinned revision and the include and exclude patterns
+    stay the model package's own, so nothing here can disagree with the files
+    the reader later looks for.  Only the fetching moves into this module,
+    because handing the downloader a progress class is the only way to hear a
+    byte count from it.
+    """
+    from huggingface_hub import snapshot_download
+
+    from indra_ocr.models import HF_REVISION, download_patterns
+
+    allow, ignore = download_patterns(False)
+    kwargs = dict(revision=HF_REVISION, allow_patterns=allow, ignore_patterns=ignore)
+    try:
+        return Path(snapshot_download(HF_REPO, tqdm_class=meter.bar_class(), **kwargs))
+    except TypeError:
+        # A huggingface_hub too old to take a progress class.  The download
+        # still works, and the window says it has no number to show rather than
+        # showing one that never moves.
+        return Path(snapshot_download(HF_REPO, **kwargs))
+
+
+def _download_line(meter):
+    """(fraction or None, the one line the window shows) from the meter."""
+    done, expected = meter.snapshot()
+    if not expected:
+        return None, "Downloading the OCR models."
+    expected = max(expected, MODEL_MB_APPROX * 1000000)
+    fraction = min(0.99, done / float(expected)) if done else 0.0
+    return fraction, "Downloading the OCR models: %d of about %d MB" % (
+        round(done / 1e6), round(expected / 1e6))
+
+
+def download_models(progress=None, cancel=None) -> Path:
+    """Fetch the OCR models, reporting the megabytes the downloader counts.
+
+    progress(fraction_or_None, message) is called about twice a second.  The
+    number in the message is the downloader's own byte count, so it moves while
+    a file is arriving and not only when one has finished.
+
     cancel() returning True stops the download: the transfer runs in a thread
     that cannot be interrupted, so this waits for it to finish and says so.
     """
@@ -127,13 +251,12 @@ def download_models(progress=None, cancel=None) -> Path:
         return local_model_dir() or _snapshot_path()
 
     cache = model_cache_dir()
+    meter = DownloadMeter()
     result, error = {}, []
 
     def work():
         try:
-            import indra_ocr
-
-            result["path"] = indra_ocr.model_dir(math=False)
+            result["path"] = _download_with_progress(meter)
         except Exception as exc:  # noqa: BLE001  (network, disk, access)
             error.append(exc)
 
@@ -151,11 +274,10 @@ def download_models(progress=None, cancel=None) -> Path:
             if progress:
                 progress(None, "Cancelling. The download stops when the file it is "
                                "saving finishes, and this window stays until it does.")
-        mb = _dir_size_mb(cache)
         if progress and not cancelled:
-            frac = min(0.99, mb / float(MODEL_MB_APPROX)) if mb else None
-            progress(frac, "Downloading the OCR models: %.0f of about %d MB" % (mb, MODEL_MB_APPROX))
-        time.sleep(1.0)
+            fraction, sentence = _download_line(meter)
+            progress(fraction, sentence)
+        time.sleep(0.5)
     thread.join()
 
     if cancelled:

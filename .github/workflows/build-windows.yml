@@ -304,6 +304,38 @@ jobs:
           if (-not (Test-Path (Join-Path $speech "languages.json"))) { throw "the speech model has no languages.json" }
           Assert-Enough $speech 250 "the speech model"
 
+      - name: Include the pinned model licenses and notices
+        shell: pwsh
+        run: |
+          function Add-ModelLicense($kind, $id, $title, $revision, $source, $licenseName, $hash) {
+            $root = "dist\preloaded\$kind\Spasht"
+            $licenseFile = "packaging\model-licenses\$id.txt"
+            if ((Get-FileHash $licenseFile -Algorithm SHA256).Hash -ne $hash) {
+              throw "$id license file does not match the pinned upstream copy"
+            }
+            Copy-Item $licenseFile "$root\data\models\LICENSE-$id.txt"
+            $terms = Get-Content $licenseFile -Raw -Encoding UTF8
+            $match = [regex]::Match($terms, '(?im)^\s*Attachment A\b[\s\S]*\z')
+            if (-not $match.Success) { throw "$id license is missing Attachment A" }
+            $notice = @(
+              "Bundled model: $title",
+              "Model revision: $revision",
+              "Source and attribution: $source",
+              "Model license: $licenseName",
+              "Unmodified model weights. Packaging includes these weights and does not imply upstream endorsement.",
+              "The application MIT license does not apply to the model. Use and redistribution of the model are subject to the bundled upstream model license, including paragraph 5 and Attachment A of data\models\LICENSE-$id.txt.",
+              "Upstream use restrictions (verbatim):",
+              $match.Value.TrimStart()
+            ) -join "`r`n"
+            Set-Content -Path "$root\NOTICE.txt" -Value $notice -Encoding utf8
+          }
+          Add-ModelLicense ocr indra-ocr "Datalab Indra OCR" "v1.2.0 (a04fa100e778192aa54d040a983983c6d3ee4ce5)" `
+            "https://huggingface.co/datalab-to/indra-ocr/tree/a04fa100e778192aa54d040a983983c6d3ee4ce5" "Datalab modified OpenRAIL-M" `
+            "b6be9042dce439368b606444256cd97624a97c67dfae33957b87c3a0b461ae03"
+          Add-ModelLicense speech supertonic-3 "Supertone Supertonic 3" "724fb5abbf5502583fb520898d45929e62f02c0b" `
+            "https://huggingface.co/Supertone/supertonic-3/tree/724fb5abbf5502583fb520898d45929e62f02c0b" "BigScience Open RAIL-M" `
+            "0d944a9110fed9a9602d60e0423a272903e7bd21ab060490774efc77c2275e9f"
+
       - name: Zip both, laid out like the plain portable zip
         shell: pwsh
         run: |
@@ -323,6 +355,8 @@ jobs:
               $entries = @($archive.Entries | ForEach-Object { $_.FullName })
               if (-not ($entries -match "^Spasht/portable\.flag$")) { throw "$name has no Spasht/portable.flag" }
               if (-not ($entries -match "^Spasht/Spasht\.exe$")) { throw "$name has no Spasht/Spasht.exe" }
+              if (-not ($entries -match "^Spasht/NOTICE\.txt$")) { throw "$name has no model notice" }
+              if (-not ($entries -match "^Spasht/data/models/LICENSE-(indra-ocr|supertonic-3)\.txt$")) { throw "$name has no model license" }
               foreach ($pattern in $mustMatch) {
                 if (-not ($entries -match $pattern)) { throw "$name holds no entry matching $pattern, so the models are not in it" }
               }
@@ -395,6 +429,42 @@ jobs:
 
           Prove-Zip "dist\Spasht-Portable-OCR-Windows.zip" "C:\tmp\preloaded\ocr" "OCR"
           Prove-Zip "dist\Spasht-Portable-Speech-Windows.zip" "C:\tmp\preloaded\speech" "speech"
+
+      - name: Convert a scanned PDF offline in the unpacked OCR ZIP
+        shell: pwsh
+        run: |
+          $root = "C:\tmp\preloaded\ocr"
+          $exe = Join-Path $root "Spasht\Spasht.exe"
+          $output = Join-Path $root "output"
+          $file = Join-Path $root "offline-ocr.pdf"
+          $env:HF_HUB_OFFLINE = "1"
+          $env:PDF2AW_TRACE = Join-Path $root "offline-ocr-trace.txt"
+          Copy-Item tests\fixtures\hindi_scan.pdf $file
+          @{output_dir = $output; speak_status = $false; check_updates = $false} |
+            ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $root "Spasht\data\settings.json")
+          $proc = Start-Process -FilePath $exe -ArgumentList @("--automate", $file) -PassThru
+          if (-not $proc.WaitForExit(300000)) {
+            $proc.Kill()
+            Get-Content $env:PDF2AW_TRACE -ErrorAction SilentlyContinue
+            throw "offline OCR scan did not finish in five minutes"
+          }
+          $proc.Refresh()
+          $trace = Get-Content $env:PDF2AW_TRACE -Raw -Encoding UTF8
+          Write-Host $trace
+          if ($proc.ExitCode -ne 0) { throw "offline OCR scan failed ($($proc.ExitCode))" }
+          if ($trace -notmatch "converted 1, failed 0") { throw "offline OCR conversion did not report success" }
+          $docx = @(Get-ChildItem $output -File -Filter *.docx -ErrorAction SilentlyContinue)
+          if ($docx.Count -ne 1 -or $docx[0].Length -eq 0) { throw "offline OCR conversion did not write one nonempty DOCX" }
+          $docx | Select-Object Name, Length
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: offline-ocr-evidence
+          path: |
+            C:\tmp\preloaded\ocr\offline-ocr-trace.txt
+            C:\tmp\preloaded\ocr\output\*.docx
+          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
         with:
@@ -560,6 +630,9 @@ jobs:
           # A scanned page, not one with a text layer: a text-layer PDF needs no
           # OCR models, and then this check proves nothing about them.
           Copy-Item tests\fixtures\hindi_scan.pdf C:\tmp\pen\input.pdf -Force
+          New-Item -ItemType Directory -Force -Path C:\tmp\pen\Spasht\data | Out-Null
+          @{output_dir = 'C:\tmp\pen\output'; speak_status = $false; check_updates = $false} |
+            ConvertTo-Json | Set-Content -Encoding utf8 C:\tmp\pen\Spasht\data\settings.json
 
       - name: The self test must say it is portable and where its data lives
         shell: pwsh
@@ -607,7 +680,7 @@ jobs:
               $modelFiles = $files.Count
               if ($modelFiles) { $modelsMb = [math]::Round((($files | Measure-Object Length -Sum).Sum / 1MB), 1) }
             }
-            $docx = @(Get-ChildItem -Path $root, "$env:USERPROFILE\Documents" -Filter *.docx -Recurse -ErrorAction SilentlyContinue).Count
+            $docx = @(Get-ChildItem -Path 'C:\tmp\pen\output' -Filter *.docx -File -ErrorAction SilentlyContinue).Count
             $png = if (Test-Path C:\tmp\pen\window.png) { (Get-Item C:\tmp\pen\window.png).Length } else { 0 }
             $elapsed = [math]::Round($clock.Elapsed.TotalSeconds)
             $line = "{0,5}s  cpu={1,6}s  threads={2}  connections={3}  models={4}MB in {5} files  docx={6}  window.png={7} bytes" -f `
@@ -677,7 +750,7 @@ jobs:
           # Only the output folder.  python-docx ships its own default.docx inside
           # the app, so searching the app folder "finds" a document that was never
           # written; that is how this check passed while nothing was converted.
-          $out = "C:\Users\runneradmin\Documents\PDF to Word"
+          $out = "C:\tmp\pen\output"
           $docx = @(Get-ChildItem -Path $out -Filter *.docx -Recurse -ErrorAction SilentlyContinue)
           if (-not $docx) { throw "no .docx was written to the output folder ($out)" }
           $docx | Select-Object FullName, Length
@@ -691,7 +764,7 @@ jobs:
             C:\tmp\pen\window.png
             C:\tmp\pen\app-trace.txt
             C:\tmp\pen\convert-trace.txt
-            C:\Users\runneradmin\Documents\PDF to Word\*.docx
+            C:\tmp\pen\output\*.docx
 
   models-download-guard:
     name: the packaged app fetches its own OCR models, with no console
@@ -726,6 +799,10 @@ jobs:
           if (-not $exe) { throw "the exe did not arrive" }
           Write-Host "exe: $($exe.FullName)"
           Copy-Item tests\fixtures\hindi_scan.pdf C:\tmp\guard\input.pdf -Force
+          $env:APPDATA = 'C:\tmp\guard\appdata'
+          New-Item -ItemType Directory -Force -Path "$env:APPDATA\Spasht" | Out-Null
+          @{output_dir = 'C:\tmp\guard\output'; speak_status = $false; check_updates = $false} |
+            ConvertTo-Json | Set-Content -Encoding utf8 "$env:APPDATA\Spasht\settings.json"
           $cache = "C:\tmp\guard\hf"
           New-Item -ItemType Directory -Force -Path $cache | Out-Null
           $env:HF_HOME = $cache
@@ -777,7 +854,7 @@ jobs:
             Measure-Object Length -Sum).Sum / 1MB, 1)
           if ($mb -lt 50) { throw "the model cache is only $mb MB, so the models are not really there" }
           Write-Host "the app fetched its own models: $mb MB, and a snapshot holding $($names.Count) files"
-          $out = "C:\Users\runneradmin\Documents\PDF to Word"
+          $out = "C:\tmp\guard\output"
           $docx = @(Get-ChildItem $out -Filter *.docx -Recurse -ErrorAction SilentlyContinue)
           if (-not $docx) { throw "no .docx was written to $out" }
           $docx | Select-Object FullName, Length

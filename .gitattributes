@@ -1,0 +1,2 @@
+# Archive the exact upstream license bytes on all checkout platforms.
+packaging/model-licenses/*.txt -text
