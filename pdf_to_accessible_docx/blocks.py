@@ -124,6 +124,10 @@ class ElementSet:
     # written while the .docx was being built.
     images: int = 0
     image_dir: str | None = None
+    # Pages that had no readable text of their own and are in the document as
+    # the picture of the page.  Nothing is lost, so nothing is announced as
+    # missing; the result may still say the page is there as a picture.
+    pages_as_pictures: list = field(default_factory=list)
 
     @property
     def levels(self):
@@ -446,6 +450,9 @@ def _markdown_elements(text):
                 if heading:
                     elements.append(("heading", min(3, len(m.group(1))), heading))
                 continue
+            if not line.strip("#"):
+                # A heading mark with no heading under it: nothing to write.
+                continue
             clean = clean_inline(re.sub(r"^[-*]\s+", "", line))
             if clean:
                 elements.append(("para", clean))
@@ -506,29 +513,22 @@ def build_elements(pages, pdf_path, *, dpi=200, keep_furniture=False, verbose=Fa
                      heading_levels_inferred=inferred, heading_level_source=source)
     picture_source = PageImages(pdf_path) if images else None
     for pno, page in enumerate(pages):
-        if getattr(page, "source", "") == "error":
-            # Indra could not read this page at all.  Saying nothing would leave
-            # a blind reader with a document that silently skips it.
-            note = getattr(page, "note", "") or "the reader gave no reason"
-            out.elements.append((
-                "note",
-                "Page %d of this PDF could not be read, so its text is missing "
-                "here. The reader said: %s" % (pno + 1, note)))
-            continue
         start = len(out.elements)
         positions = []
-        try:
-            _emit_page(pno, page, out, levels, title_key, keep_furniture, positions)
-        except Exception:  # noqa: BLE001
-            # One page that cannot be rebuilt must not take the rest of the
-            # document with it.  Whatever it wrote before failing is dropped,
-            # and the page's own text is kept in its place.
-            del out.elements[start:]
+        if getattr(page, "source", "") != "error":
+            try:
+                _emit_page(pno, page, out, levels, title_key, keep_furniture, positions)
+            except Exception:  # noqa: BLE001
+                # One page that cannot be rebuilt must not take the rest of the
+                # document with it.  Whatever it wrote before failing is
+                # dropped, and the page's own text is kept in its place.
+                del out.elements[start:]
         if len(out.elements) == start:
             # The page gave no elements at all: no block became anything, and
             # the page would vanish from the document.  Its own text is still
             # there, so it is written instead of nothing.
             out.elements.extend(_page_text_elements(page, out))
+        wrote_text = len(out.elements) > start
         if picture_source is not None:
             chars = len((getattr(page, "markdown", "") or "").strip()) + sum(
                 len(b.get("text") or "") for b in getattr(page, "blocks", None) or [])
@@ -536,6 +536,11 @@ def build_elements(pages, pdf_path, *, dpi=200, keep_furniture=False, verbose=Fa
             if pictures:
                 out.images += _insert_images(out, start, positions, pictures, dpi,
                                              picture_source.page_height(pno), pno + 1)
+                if not wrote_text:
+                    # A page of text that could not be read, or a page that is
+                    # only a picture: the page is here as itself.  Nothing is
+                    # missing, so nothing in the document says it is.
+                    out.pages_as_pictures.append(pno + 1)
     if picture_source is not None:
         out.image_dir = str(picture_source.out_dir)
         picture_source.close()

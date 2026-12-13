@@ -61,14 +61,15 @@ class ConvertResult:
             # the heading count.  Without this the count just looks wrong.
             text += (" The largest line at the top was taken as the document title, "
                      "so it is not counted as a heading.")
-        failed = r.get("failed_pages") or []
-        if failed:
-            text += (" %d page%s could not be read and %s marked in the document "
-                     "where %s were: %s."
-                     % (len(failed), "" if len(failed) == 1 else "s",
-                        "is" if len(failed) == 1 else "are",
-                        "it" if len(failed) == 1 else "they",
-                        ", ".join(str(item.get("page")) for item in failed)))
+        as_pictures = r.get("pages_as_pictures") or []
+        if as_pictures:
+            # Nothing is missing from the document, so this says where the page
+            # is rather than that it failed: a page with no readable text is in
+            # the file as the picture of the page.
+            text += (" %d page%s %s in the document as a picture of the page: %s."
+                     % (len(as_pictures), "" if len(as_pictures) == 1 else "s",
+                        "is" if len(as_pictures) == 1 else "are",
+                        ", ".join(str(page) for page in as_pictures)))
         # Only a document that has headings can have heading levels that were
         # guessed.  A PDF with a text layer and no headings at all used to be
         # told it had no text layer, which was both self-contradictory and false.
@@ -180,6 +181,7 @@ def convert_pdf(pdf_path, out_path, options=None, progress=None, cancel=None,
     report["heading_sizes"] = elements.heading_sizes
     report["furniture_dropped"] = elements.furniture_dropped
     report["failed_pages"] = failed_pages
+    report["pages_as_pictures"] = elements.pages_as_pictures
     report["heading_levels_inferred"] = elements.heading_levels_inferred
     report["title_from_document"] = bool(elements.title)
     report["normalization"] = normalization

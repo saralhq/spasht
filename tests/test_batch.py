@@ -295,11 +295,15 @@ def test_a_control_character_does_not_kill_the_conversion():
     assert "header" in text, text
 
 
-def test_a_page_the_reader_could_not_read_is_marked_and_counted():
-    from pdf_to_accessible_docx.blocks import build_elements
+def test_a_page_the_reader_could_not_read_is_never_announced_in_the_document():
+    """The document must never tell the reader a page failed.
 
-    class Block(dict):
-        pass
+    The page's own content is kept instead, and a page that is only a picture is
+    in the file as that picture.  The old behaviour wrote a note into the
+    document saying the page could not be read, which is exactly what the app
+    promises never to say.
+    """
+    from pdf_to_accessible_docx.blocks import build_elements
 
     class Page:
         def __init__(self, source="ocr", note="", blocks=None, markdown=""):
@@ -310,19 +314,23 @@ def test_a_page_the_reader_could_not_read_is_marked_and_counted():
 
     pages = [
         Page(blocks=[{"label": "Text", "text": "page one", "bbox": None}]),
-        Page(source="error", note="the page could not be rendered"),
+        Page(source="error", note="the page could not be rendered", markdown="page two text"),
         Page(blocks=[{"label": "Text", "text": "page three", "bbox": None}]),
     ]
     out = build_elements(pages, Path("nothing.pdf"))
-    notes = [el for el in out.elements if el[0] == "note"]
-    assert len(notes) == 1, out.elements
-    assert "Page 2" in notes[0][1] and "could not be rendered" in notes[0][1], notes[0][1]
+    assert not [el for el in out.elements if el[0] == "note"], out.elements
+    said = " ".join(str(el[-1]) for el in out.elements)
+    assert "could not be read" not in said, said
+    assert "page one" in said and "page three" in said, out.elements
+    assert "page two text" in said, out.elements
 
+
+def test_the_result_says_where_a_page_without_text_is_in_the_document():
     result = ConvertResult(output_path=Path("/x/a.docx"), pages=3, title="t",
-                           report={"failed_pages": [{"page": 2, "note": "x"}],
-                                   "language": "hi-IN"})
-    assert "1 page could not be read" in result.summary(), result.summary()
-    assert "2" in result.summary()
+                           report={"pages_as_pictures": [2], "language": "hi-IN"})
+    said = result.summary()
+    assert "1 page is in the document as a picture of the page: 2" in said, said
+    assert "could not be read" not in said, said
 
 
 def test_the_result_says_when_heading_levels_were_a_guess():

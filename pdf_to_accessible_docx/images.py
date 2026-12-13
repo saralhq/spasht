@@ -137,13 +137,7 @@ class PageImages:
                     bitmap = obj.get_bitmap(render=False)
                 except Exception:
                     continue
-                try:
-                    out_w, out_h, rgb = _rgb_rows(bitmap)
-                finally:
-                    try:
-                        bitmap.close()
-                    except Exception:
-                        pass
+                out_w, out_h, rgb = _rgb_rows(bitmap)
                 path = self.out_dir / ("page%04d-%02d.png" % (page_index + 1, index))
                 path.write_bytes(_png(out_w, out_h, rgb))
                 found.append((path, width, height, top, left))
