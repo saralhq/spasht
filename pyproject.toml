@@ -32,7 +32,12 @@ dependencies = [
 
 [project.optional-dependencies]
 # The desktop window.  The headless converter above needs none of this.
-gui = ["wxPython>=4.2.2,<5", "comtypes>=1.4.8,<2; sys_platform == 'win32'"]
+gui = [
+    "wxPython>=4.2.2,<5",
+    "supertonic==1.3.1",
+    "soundfile==0.14.0",
+    "lameenc==1.9.0",
+]
 
 [project.scripts]
 spasht = "pdf_to_accessible_docx.cli:main"
@@ -43,6 +48,11 @@ Issues = "https://github.com/saralhq/spasht/issues"
 
 [tool.setuptools]
 packages = ["pdf_to_accessible_docx"]
+
+[tool.setuptools.package-data]
+# The model's own language codes, so the list is never empty before the model
+# is downloaded.
+pdf_to_accessible_docx = ["data/*.json"]
 
 [tool.setuptools.dynamic]
 version = { attr = "pdf_to_accessible_docx.__version__" }

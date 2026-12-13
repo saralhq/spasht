@@ -18,7 +18,6 @@ from pdf_to_accessible_docx.blocks import CAPTION_RE, MAX_CAPTION_CHARS, _mark_c
 from pdf_to_accessible_docx.core import ConvertResult, _read_problem, _write_problem
 from pdf_to_accessible_docx.engine import _dir_size_mb
 from pdf_to_accessible_docx.engine import folder_has_models
-from pdf_to_accessible_docx.tts import speech_error
 from pdf_to_accessible_docx.util import unique_output_names
 
 
@@ -129,14 +128,6 @@ def test_every_error_sentence_says_what_to_do():
     assert "read-only" in readonly and "Ctrl+D" in readonly
     in_the_way = _write_problem(FileExistsError(17, "File exists"), Path("/x/out.docx"))
     assert "in the way" in in_the_way and "Ctrl+D" in in_the_way
-
-
-def test_a_speech_failure_is_a_sentence_not_a_com_tuple():
-    said = speech_error((-2147200966, None, (None, None, None, 0, None)))
-    assert "audio device" in said and "headphones" in said, said
-    assert "None" not in said and "2147200966" not in said, said
-    other = speech_error(RuntimeError("disk full"))
-    assert "disk full" in other and "try again" in other, other
 
 
 def test_the_result_says_how_many_headers_were_left_out():
@@ -400,59 +391,6 @@ def test_settings_are_written_atomically():
     written = json.loads((folder / "settings.json").read_text(encoding="utf-8"))
     assert written["lang"] == "detect"
     assert not (folder / "settings.json.tmp").exists(), "the temporary file was left behind"
-
-
-def test_save_wav_refuses_a_machine_with_no_audio_device():
-    from pdf_to_accessible_docx import tts
-
-    speaker = tts.SapiSpeaker.__new__(tts.SapiSpeaker)  # no COM, no Windows needed
-    original = tts.audio_output_devices
-    tts.audio_output_devices = lambda: 0
-    try:
-        try:
-            speaker.save_wav("hello", Path("/tmp/never-written.wav"))
-        except tts.SpeechError as exc:
-            assert "no audio output device" in str(exc), str(exc)
-            assert "Word file itself is fine" in str(exc), str(exc)
-        else:
-            raise AssertionError("a machine with no device must be refused at once")
-    finally:
-        tts.audio_output_devices = original
-
-
-def test_a_render_that_never_finishes_is_abandoned_and_cleaned_up():
-    import time
-
-    from pdf_to_accessible_docx import tts
-
-    folder = _tmp()
-    target = folder / "half.wav"
-    target.write_bytes(b"half a file")
-    started = time.time()
-    try:
-        tts.run_with_deadline(lambda: time.sleep(30), 0.2, target)
-    except tts.SpeechError as exc:
-        assert "did not finish" in str(exc), str(exc)
-    else:
-        raise AssertionError("a call that never returns must be abandoned")
-    assert time.time() - started < 5, "the deadline did not fire promptly"
-    assert not target.exists(), "a half-written file was left behind"
-
-
-def test_a_speech_error_keeps_its_own_sentence():
-    from pdf_to_accessible_docx import tts
-
-    assert tts.speech_error(tts.SpeechError("no device here")) == "no device here"
-
-
-def test_the_save_deadline_grows_with_the_document():
-    from pdf_to_accessible_docx import tts
-
-    short = tts.save_deadline("a" * 1000)
-    long = tts.save_deadline("a" * 200000)
-    assert short >= 120, short
-    assert long > short, (short, long)
-    assert long <= 1800, long
 
 
 class _Page:

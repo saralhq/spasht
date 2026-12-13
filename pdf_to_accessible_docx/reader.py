@@ -6,8 +6,6 @@ reader would read: title, headings, paragraphs, list items and table rows.
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from docx.oxml.ns import qn
 
 
@@ -35,12 +33,3 @@ def document_lines(path) -> list[str]:
 
 def plain_text(path) -> str:
     return "\n".join(document_lines(path))
-
-
-def save_audio(text, path, speaker=None) -> Path:
-    """Write the spoken text to a WAV file with the chosen engine."""
-    from . import tts
-
-    engine = speaker or tts.default_speaker()
-    engine.save_wav(text, path)
-    return Path(path)

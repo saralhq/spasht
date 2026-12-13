@@ -67,7 +67,7 @@ class NormalizeReport:
     def summary(self) -> str:
         if not self.fixed:
             return ""
-        return "Repaired %d spot%s in the Hindi text (%s)." % (
+        return "Repaired %d spot%s in the text (%s)." % (
             self.fixed, "" if self.fixed == 1 else "s",
             ", ".join("%s: %d" % (name, count)
                       for name, count in sorted(self.changes.items())))

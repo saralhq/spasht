@@ -31,6 +31,10 @@ class ConvertOptions:
     keep_md: str | None = None
     verbose: bool = False
     normalize: bool = True     # repair impossible Devanagari, flag doubtful words
+    # The name of the language being checked, as the model calls it.  Empty when
+    # the model does not name it, in which case the step says "Checking the text"
+    # and no name is invented for it.
+    language_name: str = ""
 
 
 @dataclass
@@ -156,7 +160,13 @@ def convert_pdf(pdf_path, out_path, options=None, progress=None, cancel=None,
 
     normalization = {}
     if opts.normalize:
-        say(0.92, "Checking the Hindi text")
+        # A language's name is never written in this file.  It comes from the
+        # model's own metadata, and when the model does not name it the step
+        # simply does not name it either.
+        if opts.language_name:
+            say(0.92, "Checking the text in %s" % opts.language_name)
+        else:
+            say(0.92, "Checking the text")
         elements.elements, report_norm = normalize_elements(elements.elements)
         normalization = report_norm.as_dict()
 

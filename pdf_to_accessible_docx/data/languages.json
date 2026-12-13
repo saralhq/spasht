@@ -1,0 +1,130 @@
+{
+  "about": "The language codes Supertonic 3 declares, copied from the model's own configuration (supertonic.config.SUPPORTED_LANGUAGES). It carries codes and no names on purpose: a name comes from the model's metadata or from the operating system, never from a table written here. This copy exists so the language list is usable before the model is downloaded.",
+  "model": "supertonic-3",
+  "languages": [
+    {
+      "code": "en",
+      "name": ""
+    },
+    {
+      "code": "ko",
+      "name": ""
+    },
+    {
+      "code": "ja",
+      "name": ""
+    },
+    {
+      "code": "ar",
+      "name": ""
+    },
+    {
+      "code": "bg",
+      "name": ""
+    },
+    {
+      "code": "cs",
+      "name": ""
+    },
+    {
+      "code": "da",
+      "name": ""
+    },
+    {
+      "code": "de",
+      "name": ""
+    },
+    {
+      "code": "el",
+      "name": ""
+    },
+    {
+      "code": "es",
+      "name": ""
+    },
+    {
+      "code": "et",
+      "name": ""
+    },
+    {
+      "code": "fi",
+      "name": ""
+    },
+    {
+      "code": "fr",
+      "name": ""
+    },
+    {
+      "code": "hi",
+      "name": ""
+    },
+    {
+      "code": "hr",
+      "name": ""
+    },
+    {
+      "code": "hu",
+      "name": ""
+    },
+    {
+      "code": "id",
+      "name": ""
+    },
+    {
+      "code": "it",
+      "name": ""
+    },
+    {
+      "code": "lt",
+      "name": ""
+    },
+    {
+      "code": "lv",
+      "name": ""
+    },
+    {
+      "code": "nl",
+      "name": ""
+    },
+    {
+      "code": "pl",
+      "name": ""
+    },
+    {
+      "code": "pt",
+      "name": ""
+    },
+    {
+      "code": "ro",
+      "name": ""
+    },
+    {
+      "code": "ru",
+      "name": ""
+    },
+    {
+      "code": "sk",
+      "name": ""
+    },
+    {
+      "code": "sl",
+      "name": ""
+    },
+    {
+      "code": "sv",
+      "name": ""
+    },
+    {
+      "code": "tr",
+      "name": ""
+    },
+    {
+      "code": "uk",
+      "name": ""
+    },
+    {
+      "code": "vi",
+      "name": ""
+    }
+  ]
+}

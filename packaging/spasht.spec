@@ -15,13 +15,18 @@ PROJECT = os.path.abspath(os.path.join(SPECPATH, ".."))
 
 datas, binaries, hiddenimports = [], [], []
 for package in ("indra_ocr", "onnxruntime", "cv2", "pypdfium2", "docx",
-                "huggingface_hub"):
+                "huggingface_hub", "supertonic", "soundfile", "lameenc"):
     pkg_datas, pkg_binaries, pkg_hidden = collect_all(package)
     datas += pkg_datas
     binaries += pkg_binaries
     hiddenimports += pkg_hidden
 
-hiddenimports += ["comtypes", "comtypes.client", "wx"]
+hiddenimports += ["wx"]
+
+# What's New is a file the app reads at run time, not a string in the code.
+datas += [(os.path.join(PROJECT, "whatsnew.md"), ".")]
+datas += [(os.path.join(PROJECT, "pdf_to_accessible_docx", "data", "languages.json"),
+           os.path.join("pdf_to_accessible_docx", "data"))]
 
 a = Analysis(
     [os.path.join(PROJECT, "app.py")],
