@@ -237,7 +237,7 @@ class ConvertPage(Page):
         # work runs, and _finished is what puts everything back afterwards.
         window = ProgressWindow(self, "Converting %d file%s" % (
             len(targets), "" if len(targets) == 1 else "s"),
-            on_cancel=self._mark_cancelled, on_say=self.frame.speak_progress)
+            on_cancel=self._mark_cancelled)
         self._dialog = window
         window.Show()
         threading.Thread(target=self._worker, args=(window, targets), daemon=True).start()
@@ -432,7 +432,11 @@ class ModelsPage(Page):
         self.sizer.AddStretchSpacer()
 
         self.rows.Bind(wx.EVT_LISTBOX, self._on_row)
+        # Enter on a row: two paths, because a native list box does not report
+        # it the same way on every platform.  The char hook runs first and
+        # consumes the key, so the two can never both fire.
         self.rows.Bind(wx.EVT_KEY_DOWN, self._on_row_key)
+        self.rows.Bind(wx.EVT_LISTBOX_DCLICK, lambda _event: self.on_download())
         self.action_button.Bind(wx.EVT_BUTTON, lambda _event: self.on_action())
         self.about_button.Bind(wx.EVT_BUTTON, lambda _event: self.on_about())
         self.refresh()
@@ -481,11 +485,24 @@ class ModelsPage(Page):
 
     # --------------------------------------------------------------- actions
     def _on_row_key(self, event):
-        """Enter on a row does what the row is for: download, or say it is here."""
+        """Enter on a row, for the platforms that report it here."""
         if event.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
             self.on_download()
         else:
             event.Skip()
+
+    def on_char_hook(self, event) -> None:
+        """Enter on this page does what the selected row is for.
+
+        Caught before the list sees it, because a native list box does not
+        report Enter through EVT_KEY_DOWN on every platform.  A button keeps
+        its own Enter, so the one on the page still presses itself.
+        """
+        if event.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            if not isinstance(wx.Window.FindFocus(), wx.Button):
+                self.on_download()
+                return
+        super().on_char_hook(event)
 
     def on_action(self, _event=None):
         """The row's own action: download a missing model, delete an installed one."""
@@ -503,7 +520,13 @@ class ModelsPage(Page):
         if model is None:
             return
         if self.frame.registry.state(model.key) != models_module.NOT_INSTALLED:
-            self.say("This model is already downloaded.")
+            # A status line is not announced by a screen reader, so the answer
+            # is a window it reads by itself.
+            sentence = "This model is already downloaded."
+            self.say(sentence)
+            with wx.MessageDialog(self, sentence, "Already downloaded",
+                                  wx.OK | wx.ICON_INFORMATION) as dialog:
+                dialog.ShowModal()
             self.rows.SetFocus()
             return
         self.frame.download_model(model.key, then=self.refresh)

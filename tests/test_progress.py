@@ -1,14 +1,10 @@
 #!/usr/bin/env python3
-"""What a running job says, and how many bytes it has really counted.
+"""The progress window, and the bytes a download has really counted.
 
-Two defects from the first minute of 1.1 are pinned here:
-
-* the same progress sentence, spoken again and again on every tick;
-* a count that froze at "21 of about 89 MB", because it was measured from a
-  folder that only changes when a whole file has landed.
-
-The window itself is checked in test_a_progress_window_never_repeats_a_line,
-which needs wxPython and skips without it.
+The app speaks nothing of its own accord: everything here is text the screen
+reader can read when the user chooses.  What is pinned is that the window never
+adds a line per tick, and that the number comes from the downloader's own count
+rather than from a folder that only changes when a whole file has landed.
 """
 from __future__ import annotations
 
@@ -19,79 +15,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-
-from pdf_to_accessible_docx.progress import ProgressSpeech
-
-
-# ------------------------------------------------------------------- speech
-def test_a_job_says_three_things_and_never_the_same_one_twice():
-    speech = ProgressSpeech("Downloading Indra OCR")
-    said = [speech.start()]
-    for fraction in [i / 100.0 for i in range(0, 101)]:
-        sentence = speech.tick(fraction)
-        if sentence:
-            said.append(sentence)
-    said.append(speech.done("Indra OCR is ready."))
-    said = [line for line in said if line]
-
-    assert said == [
-        "Downloading Indra OCR.",
-        "Downloading Indra OCR: a quarter done.",
-        "Downloading Indra OCR: half done.",
-        "Downloading Indra OCR: three quarters done.",
-        "Downloading Indra OCR: finished. Indra OCR is ready.",
-    ], said
-    assert len(said) == len(set(said))
-
-
-def test_a_hundred_ticks_say_at_most_five_sentences():
-    """The count that made the app unusable: one sentence per tick."""
-    speech = ProgressSpeech("Downloading Indra OCR")
-    speech.start()
-    spoken = [speech.tick(0.21) for _ in range(100)]
-    assert [line for line in spoken if line] == []
-
-
-def test_the_same_fraction_never_says_anything_twice():
-    speech = ProgressSpeech("Converting 2 files")
-    speech.start()
-    first = speech.tick(0.5)
-    again = [speech.tick(0.5) for _ in range(5)]
-    assert first == "Converting 2 files: half done."
-    assert [line for line in again if line] == []
-
-
-def test_a_jump_past_three_marks_says_the_furthest_one_only():
-    speech = ProgressSpeech("Converting 1 file")
-    speech.start()
-    assert speech.tick(0.9) == "Converting 1 file: three quarters done."
-    # the marks it jumped over are spent, so they cannot come back later
-    assert speech.tick(0.3) is None
-    assert speech.tick(0.6) is None
-
-
-def test_a_tick_with_no_number_says_nothing():
-    speech = ProgressSpeech("Reading a.pdf")
-    speech.start()
-    assert speech.tick(None) is None
-
-
-def test_a_job_that_failed_says_so_once_and_stops_talking():
-    speech = ProgressSpeech("Downloading Supertonic 3")
-    speech.start()
-    assert speech.tick(0.5) == "Downloading Supertonic 3: half done."
-    assert speech.failed("The download did not finish.") == (
-        "Downloading Supertonic 3: failed. The download did not finish.")
-    assert speech.failed("The download did not finish.") is None
-    assert speech.tick(0.99) is None
-    assert speech.done() is None
-
-
-def test_start_is_said_once_even_if_the_window_opens_twice():
-    speech = ProgressSpeech("Downloading Indra OCR")
-    assert speech.start() == "Downloading Indra OCR."
-    assert speech.start() is None
-
 
 # -------------------------------------------------------------------- bytes
 def test_the_meter_counts_bytes_the_model_folder_never_sees():
@@ -220,7 +143,7 @@ def test_a_download_with_no_count_shows_no_number_rather_than_a_frozen_one(monke
 
 
 # ------------------------------------------------------------------- window
-def test_a_progress_window_never_repeats_a_line():
+def test_a_progress_window_never_adds_a_line_per_tick():
     """The count that made the app unusable: one sentence per tick."""
     pytest = __import__("pytest")
     wx = pytest.importorskip("wx")
@@ -228,8 +151,7 @@ def test_a_progress_window_never_repeats_a_line():
 
     _app = wx.GetApp() or wx.App(False)  # one App for the whole process
     frame = wx.Frame(None)
-    said = []
-    window = ProgressWindow(frame, "Downloading Indra OCR", on_say=said.append)
+    window = ProgressWindow(frame, "Downloading Indra OCR")
     try:
         for _ in range(20):
             window.update("Downloading the OCR models: 21 of about 89 MB", 21 / 89.0,
@@ -238,24 +160,16 @@ def test_a_progress_window_never_repeats_a_line():
         # Five facts and the current step, and not one row per tick.
         assert len(rows) == 6, rows
         assert rows[0].startswith("Percentage: 24 percent"), rows
-        assert said == ["Downloading Indra OCR."], said
 
         for fraction in (0.3, 0.55, 0.8):
             window.update("Downloading the OCR models: 70 of about 89 MB", fraction,
                           (70_000_000, 89_000_000, 1_200_000))
-        # The marks are spoken once each, and nothing else is.
-        assert said == [
-            "Downloading Indra OCR.",
-            "Downloading Indra OCR: a quarter done.",
-            "Downloading Indra OCR: half done.",
-            "Downloading Indra OCR: three quarters done.",
-        ], said
+        # Still six lines, whatever the number of ticks.
         assert len([window.steps.GetString(i) for i in range(window.steps.GetCount())]) == 6
 
         window.finish("Indra OCR is ready.")
         assert window.close_button.IsShown()
         assert not window.cancel_button.IsShown()
-        assert said[-1] == "Downloading Indra OCR: finished. Indra OCR is ready."
         assert window.steps.GetString(0) == "Percentage: 100 percent"
     finally:
         window._destroy()

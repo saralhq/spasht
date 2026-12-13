@@ -200,36 +200,91 @@ def test_no_page_has_a_back_button(monkeypatch):
 
 
 def test_a_page_heading_is_text_and_never_a_tab_stop(monkeypatch):
-    """Tabbing back to the top must not read the whole page description again."""
+    """Tabbing back to the top must not read the whole page description again.
+
+    The app speaks nothing of its own accord, so the description is only text
+    on the heading: the reader reads it when the user asks for it.
+    """
     data = tempfile.mkdtemp(prefix="spasht-heading-")
     monkeypatch.setenv("APPDATA", data)
     os.makedirs(os.path.join(data, "Spasht"), exist_ok=True)
     with open(os.path.join(data, "Spasht", "settings.json"), "w", encoding="utf-8") as handle:
         handle.write('{"check_updates": false, "speak_status": true}')
 
-    from pdf_to_accessible_docx import gui
     from pdf_to_accessible_docx.gui import MainFrame
 
     _app = wx.GetApp() or wx.App(False)  # one App for the whole process
     frame = MainFrame()
-    said = []
-    monkeypatch.setattr(gui, "screen_reader_running", lambda: True)
-    monkeypatch.setattr(gui.speech, "nvda_say", lambda text: said.append(text) or True)
     try:
         for name, page in frame.pages.items():
             assert isinstance(page.heading, wx.StaticText), name
             assert not page.heading.AcceptsFocusFromKeyboard(), name
             assert not page.heading.AcceptsFocus(), name
-        said.clear()
-        frame.show_page("Text to voice")
-        assert len(said) == 1, said
-        assert said[0].startswith("Text to voice."), said
-        said.clear()
-        for control in (frame.pages["Text to voice"].text,
-                        frame.pages["Text to voice"].voice,
-                        frame.pages["Text to voice"].generate_button):
-            control.SetFocus()
-            wx.Yield()
-        assert said == [], said
+            # The description is still there to be read, on the heading.
+            assert page.heading.GetLabel(), name
+        # Home says how the menu bar is reached, in words on the page.
+        home = frame.pages["Home"]
+        assert "Press Alt for the menu bar" in home.help_line.GetLabel()
+    finally:
+        frame.shutdown()
+
+
+def test_the_pages_own_menu_items_are_bound_to_their_ids(monkeypatch):
+    """A menu item bound to its MenuItem object never fires; bind the id."""
+    data = tempfile.mkdtemp(prefix="spasht-menu-")
+    monkeypatch.setenv("APPDATA", data)
+    os.makedirs(os.path.join(data, "Spasht"), exist_ok=True)
+    with open(os.path.join(data, "Spasht", "settings.json"), "w", encoding="utf-8") as handle:
+        handle.write('{"check_updates": false, "speak_status": false}')
+
+    from pdf_to_accessible_docx.gui import MainFrame
+
+    _app = wx.GetApp() or wx.App(False)  # one App for the whole process
+    frame = MainFrame()
+    try:
+        frame.show_page("Home")
+        menu_bar = frame.GetMenuBar()
+        own = menu_bar.GetMenu(0)
+        first = own.FindItemByPosition(0)
+        assert first is not None and first.GetItemLabelText()
+        event = wx.CommandEvent(wx.EVT_MENU.typeId, first.GetId())
+        frame.ProcessEvent(event)
+        wx.Yield()
+        # The first item on Home opens the Convert PDF page.
+        assert frame.current_page.name == "Convert PDF", frame.current_page.name
+    finally:
+        frame.shutdown()
+
+
+def test_enter_on_a_model_row_starts_the_download(monkeypatch):
+    """The key is caught before the list sees it, and it reaches the handler."""
+    data = tempfile.mkdtemp(prefix="spasht-enter-")
+    monkeypatch.setenv("APPDATA", data)
+    os.makedirs(os.path.join(data, "Spasht"), exist_ok=True)
+    with open(os.path.join(data, "Spasht", "settings.json"), "w", encoding="utf-8") as handle:
+        handle.write('{"check_updates": false, "speak_status": false}')
+
+    from pdf_to_accessible_docx.gui import MainFrame
+
+    _app = wx.GetApp() or wx.App(False)  # one App for the whole process
+    frame = MainFrame()
+    asked = []
+    try:
+        frame.show_page("Download Models")
+        page = frame.pages["Download Models"]
+        monkeypatch.setattr(page, "on_download", lambda _event=None: asked.append(1))
+        page.rows.SetSelection(0)
+        page.rows.SetFocus()
+        class Key:
+            """The one thing the handler asks of a key event."""
+
+            def GetKeyCode(self):
+                return wx.WXK_RETURN
+
+            def Skip(self):
+                pass
+
+        page.on_char_hook(Key())
+        assert asked == [1], "Enter on the list never reached the handler"
     finally:
         frame.shutdown()

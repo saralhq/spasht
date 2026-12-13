@@ -18,7 +18,6 @@ from pathlib import Path
 
 import wx
 
-from .progress import ProgressSpeech
 from .shortcuts import button_caption, button_name
 from .widgets import FocusableLabel, big, describe_controls, escape_label
 
@@ -37,16 +36,14 @@ class ProgressWindow(wx.Frame):
     LINES = ("percentage", "total", "downloaded", "remaining", "speed", "step")
 
     def __init__(self, parent, title, cancel_label="Stop", on_cancel=None,
-                 on_say=None, allow_close=True):
+                 allow_close=True):
         super().__init__(parent, title=title, size=(680, 460),
                          style=wx.DEFAULT_FRAME_STYLE)
         self.cancelled = False
         self.finished = False
         self._gone = False
         self._cancel_hook = on_cancel
-        self._on_say = on_say
         self._allow_close = allow_close
-        self._speech = ProgressSpeech(title)
         self._percent = 0
         self._values = {"total": None, "downloaded": None, "remaining": None,
                         "speed": None, "step": "Starting"}
@@ -98,8 +95,11 @@ class ProgressWindow(wx.Frame):
 
     # ----------------------------------------------------------------- words
     def start(self) -> None:
-        """Say the job has started, once."""
-        self._say(self._speech.start())
+        """The window is up; nothing is said about it.
+
+        The app speaks nothing of its own accord.  Everything this window shows
+        is text the reader can read.
+        """
 
     def update(self, text=None, fraction=None, counts=None) -> None:
         """The current line, the numbers, and any milestone just passed.
@@ -124,8 +124,6 @@ class ProgressWindow(wx.Frame):
             self._values["speed"] = speed
         self._ensure_rows(with_bytes=bool(counts))
         self._render()
-        sentence = self._speech.tick(fraction)
-        self._say(sentence)
 
     def step(self, text, fraction=None, counts=None) -> None:
         """A change worth keeping: the line, the numbers, and the milestones."""
@@ -145,7 +143,6 @@ class ProgressWindow(wx.Frame):
         self._percent = 100
         self.gauge.SetValue(100)
         self._render()
-        self._say(self._speech.done(message))
         self._end_buttons()
         if close:
             self._destroy()
@@ -158,7 +155,6 @@ class ProgressWindow(wx.Frame):
         if message:
             self._values["step"] = message
         self._render()
-        self._say(self._speech.failed(message))
         self._end_buttons()
         if close:
             self._destroy()
@@ -196,15 +192,6 @@ class ProgressWindow(wx.Frame):
             text = self._text(key)
             if self.steps.GetString(index) != text:
                 self.steps.SetString(index, text)
-
-    # ----------------------------------------------------------------- words
-    def _say(self, sentence) -> None:
-        if not sentence or self._on_say is None or self._gone:
-            return
-        try:
-            self._on_say(sentence)
-        except Exception:
-            pass
 
     def _end_buttons(self) -> None:
         self.cancel_button.Hide()

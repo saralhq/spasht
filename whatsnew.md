@@ -38,6 +38,30 @@ It does not start playing on its own.
 
 ## Bugs fixed
 
+The app says nothing out loud any more. Every message is text on the page or in
+a window, for the screen reader to read when the user chooses: no status
+narration, no "Downloading", no "Playing", no progress sentences. The only
+audio the app makes is the speech asked for on the Text to voice page. The
+"speak status" setting went with the narration it controlled.
+
+The Application menu works again: the page's own menu items were bound to the
+menu item object, which never raises a command event, so none of them ran. They
+are bound to their ids now.
+
+Enter on a model in the Download Models list downloads it, and on a model that
+is already downloaded it says so in a window.
+
+Text to audio no longer goes quiet: a run that fails says why in a window, a
+page is never left thinking a run is still going, and a run that comes back
+with no audio says so instead of offering Play.
+
+Play plays the file that was written and says so, with the path, when nothing
+starts.
+
+Press Alt for the menu bar is written on the Home page again, and a page's
+heading is no longer a Tab stop, so tabbing back to the top does not repeat the
+whole page description.
+
 A page's heading is plain text now, out of the Tab order, so tabbing back to
 the top no longer reads the whole page description again. The description is
 said once, when the page opens.
