@@ -489,6 +489,10 @@ def build_elements(pages, pdf_path, *, dpi=200, keep_furniture=False, verbose=Fa
             # document with it.  Whatever it wrote before failing is dropped,
             # and the page's own text is kept in its place.
             del out.elements[start:]
+        if len(out.elements) == start:
+            # The page gave no elements at all: no block became anything, and
+            # the page would vanish from the document.  Its own text is still
+            # there, so it is written instead of nothing.
             out.elements.extend(_page_text_elements(page, out))
     _mark_captions(out.elements)
     return out
