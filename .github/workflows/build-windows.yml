@@ -447,6 +447,8 @@ jobs:
           name: portable-check-evidence
           path: |
             C:\tmp\pen\window.png
+            C:\tmp\pen\app-trace.txt
+            C:\tmp\pen\convert-trace.txt
             C:\Users\runneradmin\Documents\PDF to Word\*.docx
 
   models-download-guard:

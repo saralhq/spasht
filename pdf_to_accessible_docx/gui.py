@@ -20,6 +20,7 @@ import argparse
 import os
 import sys
 import threading
+import time
 from pathlib import Path
 
 import wx
@@ -384,6 +385,7 @@ class MainFrame(wx.Frame):
                     cancel=lambda: dialog.cancelled)
             except Exception as exc:  # noqa: BLE001
                 failure["error"] = "%s" % exc
+                trace("download %s failed: %s" % (key, exc))
             finally:
                 wx.CallAfter(dialog.finish,
                              "%s is ready." % model.title if not failure else "Stopped.",
@@ -721,10 +723,12 @@ class MainFrame(wx.Frame):
         """
         if not self.automated:
             return
+        trace("conversion finished: done=%s" % bool(done))
         self.exit_code = 0 if done else 3
         wx.CallLater(900, self._capture_and_exit)
 
     def _run_automation(self):
+        trace("automated run: %d file(s)" % len(self._automate))
         self.show_page("Convert PDF")
         page = self.pages["Convert PDF"]
         page.files = [Path(item) for item in self._automate]
@@ -753,6 +757,24 @@ def capture_window(window, path):
     memory.Blit(0, 0, size.width, size.height, screen, position.x, position.y)
     memory.SelectObject(wx.NullBitmap)
     bitmap.SaveFile(str(path), wx.BITMAP_TYPE_PNG)
+
+
+def trace(message):
+    """Leave a line behind for a test, when PDF2AW_TRACE names a file.
+
+    A windowed build has no console, so a print goes nowhere.  With the
+    variable set, every step of an automated run is written down, and a run
+    that stops halfway says which step it stopped in.  Without this, a silent
+    failure looks exactly like a slow one.
+    """
+    path = os.environ.get("PDF2AW_TRACE")
+    if not path:
+        return
+    try:
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.write("%s  %s\n" % (time.strftime("%H:%M:%S"), message))
+    except Exception:
+        pass
 
 
 class App(wx.App):

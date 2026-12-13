@@ -291,6 +291,9 @@ class ConvertPage(Page):
         if held:
             parts.append(held)
         message = " ".join(parts)
+        from pdf_to_accessible_docx.gui import trace
+
+        trace("converted %d, failed %d" % (len(done), len(problems)))
         try:
             dialog.finish("Finished", close=getattr(self.frame, "automated", False))
         except Exception:
