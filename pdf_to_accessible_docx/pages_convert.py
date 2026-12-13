@@ -18,7 +18,7 @@ from . import models as models_module
 from . import shortcuts as shortcuts_module
 from . import paths, reader
 from .core import ConversionError, ConvertOptions, convert_pdf
-from .dialogs import AboutModelDialog, ProgressWindow
+from .dialogs import AboutModelDialog, CompletionDialog, ProgressWindow
 from .engine import ConversionCancelled
 from .pages import Page
 from .shortcuts import button_caption
@@ -233,21 +233,14 @@ class ConvertPage(Page):
         self.convert_button.Enable(False)
         self.listen_button.Enable(False)
         targets = self._targets()
-        dialog = ProgressWindow(self, "Converting %d file%s" % (
+        # The window does not block the app: the page stays usable while the
+        # work runs, and _finished is what puts everything back afterwards.
+        window = ProgressWindow(self, "Converting %d file%s" % (
             len(targets), "" if len(targets) == 1 else "s"),
             on_cancel=self._mark_cancelled, on_say=self.frame.speak_progress)
-        self._dialog = dialog
-        threading.Thread(target=self._worker, args=(dialog, targets), daemon=True).start()
-        dialog.ShowModal()
-        dialog.Destroy()
-        self._dialog = None
-        self.busy = False
-        self._set_state()
-        if self.last_output is not None:
-            self.listen_button.Enable(True)
-            self.convert_button.SetFocus()
-        else:
-            self.convert_button.SetFocus()
+        self._dialog = window
+        window.Show()
+        threading.Thread(target=self._worker, args=(window, targets), daemon=True).start()
 
     def _targets(self):
         """One output file per PDF, and nothing already on disk is replaced."""
@@ -313,11 +306,31 @@ class ConvertPage(Page):
         from pdf_to_accessible_docx.gui import trace
 
         trace("converted %d, failed %d" % (len(done), len(problems)))
+        automated = getattr(self.frame, "automated", False)
         try:
-            dialog.finish(message, close=getattr(self.frame, "automated", False))
+            dialog.finish(message, close=automated)
         except Exception:
             pass
         self.say(message, speak=False)
+        self.busy = False
+        self._set_state()
+        if self.last_output is not None:
+            self.listen_button.Enable(True)
+        if not automated:
+            # What was made, then the two things worth doing with it.  Close is
+            # the default, so Enter finishes the job.
+            confirmation = CompletionDialog(
+                self, "Conversion finished", message,
+                file_path=(done[-1].output_path if done else None),
+                folder_path=Path(self.frame.output_dir))
+            confirmation.ShowModal()
+            confirmation.Destroy()
+        try:
+            dialog._destroy()
+        except Exception:
+            pass
+        self._dialog = None
+        self.convert_button.SetFocus()
         self.frame.conversion_finished(done)
 
     def on_listen(self, _event=None):

@@ -25,9 +25,9 @@ from pathlib import Path
 
 import wx
 
-from . import __version__, paths, reader, settings as settings_module, tts, update, voices
+from . import __version__, paths, reader, settings as settings_module, speech, tts, update, voices
 from . import models as models_module
-from .dialogs import AudioSourceDialog, ProgressWindow
+from .dialogs import AudioSourceDialog, CompletionDialog, ProgressWindow
 from .pages import HomePage, TtsPage
 from .pages_convert import ConvertPage, ModelsPage, ShortcutsPage, WhatsNewPage
 from .settings_dialog import SettingsDialog
@@ -204,14 +204,26 @@ class MainFrame(wx.Frame):
         self._speak_status(sentence)
 
     def _speak_status(self, message: str, speak: bool = True) -> None:
-        """Speak a short line ourselves, but only when nobody else will.
+        """Say one line, through the reader when one is running, else our voice.
 
-        With a screen reader running the app stays silent: the reader is
-        already reading, and two voices over each other is worse than quiet.
+        This is the one place that decides, so a message cannot be lost between
+        two channels.  A screen reader does not read a piece of text that
+        quietly changes, so with a reader running the words go to it through
+        NVDA's controller client; the app's own voice stays quiet.  With no
+        reader running the app speaks with its own model, as before.  A machine
+        with no NVDA client at all falls back to the app's own voice rather
+        than saying nothing.
         """
         if not speak or not self.settings.get("speak_status", True) or not message:
             return
-        if screen_reader_running() or self._busy_speaking:
+        if screen_reader_running():
+            if speech.nvda_say(message):
+                return
+            if speech.nvda_client_available():
+                # A reader is running and it is not NVDA: it reads the window
+                # itself, so the app stays quiet rather than talking over it.
+                return
+        if self._busy_speaking:
             return
         if not tts.model_installed():
             return
@@ -381,7 +393,11 @@ class MainFrame(wx.Frame):
 
     # ---------------------------------------------------------------- models
     def download_model(self, key: str, then=None) -> None:
-        """Fetch one model in a window of its own, then say it is ready."""
+        """Fetch one model in a window of its own, then say it is ready.
+
+        The window does not block the app: it is a frame, not a dialog, and the
+        work reports to it until it ends.
+        """
         model = self.registry.get(key)
         if model is None:
             return
@@ -391,73 +407,71 @@ class MainFrame(wx.Frame):
         # Where focus goes when this is over: the row in the model list if the
         # list is the page in front, and otherwise the control that asked.
         opener = wx.Window.FindFocus()
-        dialog = ProgressWindow(self, "Downloading %s" % model.title,
+        window = ProgressWindow(self, "Downloading %s" % model.title,
                                 on_say=self.speak_progress)
+        window.Show()
         failure = {}
 
         def work():
             try:
                 model.download(
-                    progress=lambda fraction, message: wx.CallAfter(
-                        dialog.update, message, fraction),
-                    cancel=lambda: dialog.cancelled)
+                    progress=lambda fraction, message, counts=None: wx.CallAfter(
+                        window.update, message, fraction, counts),
+                    cancel=lambda: window.cancelled)
             except Exception as exc:  # noqa: BLE001
                 failure["error"] = "%s" % exc
                 trace("download %s failed: %s" % (key, exc))
-            finally:
-                if failure:
-                    wx.CallAfter(dialog.fail,
-                                 "%s is not installed. %s" % (model.title,
-                                                              failure.get("error", "")),
-                                 self.automated)
-                else:
-                    wx.CallAfter(dialog.finish, None, self.automated)
+            wx.CallAfter(finished)
+
+        def finished():
+            self.registry.end_download(key, ok=not failure)
+            models_page = self.pages.get("Download Models")
+            if models_page is not None:
+                models_page.refresh()
+            if failure:
+                sentence = ("The %s download did not finish, so it is not installed. %s"
+                            % (model.title, failure.get("error", "")))
+                window.fail(sentence, close=self.automated)
+                self.say(sentence)
+                self._focus_after_download(key, opener)
+                # A download that failed must not run the continuation.  An
+                # automated run asks for the model from inside the conversion,
+                # so calling back into it would ask for the same model again and
+                # retry for ever, with no window for anyone to see it.
+                if then is not None and self.automated:
+                    self.conversion_finished(False)
+                return
+            window.finish("%s is ready." % model.title, close=self.automated)
+            self.model_ready(model, opener, window)
+            if then is not None:
+                try:
+                    then()
+                except Exception:
+                    pass
 
         threading.Thread(target=work, name="download-%s" % key, daemon=True).start()
-        dialog.ShowModal()
-        dialog.Destroy()
-        self.registry.end_download(key, ok=not failure)
-        models_page = self.pages.get("Download Models")
-        if models_page is not None:
-            models_page.refresh()
-        if failure:
-            self.say("The %s download did not finish, so it is not installed. %s"
-                     % (model.title, failure.get("error", "")))
-            self._focus_after_download(key, opener)
-            # A download that failed must not run the continuation.  An
-            # automated run asks for the model from inside the conversion, so
-            # calling back into it would ask for the same model again and retry
-            # for ever, with no window for anyone to see it.
-            if then is not None and self.automated:
-                self.say("The %s download did not finish. %s"
-                         % (model.title, failure.get("error", "")), speak=False)
-                self.conversion_finished(False)
-            return
-        self.model_ready(model, opener)
-        if then is not None:
-            try:
-                then()
-            except Exception:
-                pass
 
-    def model_ready(self, model, opener=None) -> None:
+    def model_ready(self, model, opener=None, window=None) -> None:
         """Say a download finished, in a window, then go back to its row.
 
-        A status line under the list is easy to miss, and a download that ends
-        with nothing on screen reads as a download that did not happen.  The
-        dialog is the confirmation; OK puts focus straight on the row of the
-        model that just arrived, with nothing in between.
+        A status line is easy to miss, and a download that ends with nothing on
+        screen reads as a download that did not happen.  Close is the default,
+        so Enter finishes the job, and focus then goes straight to the row of
+        the model that just arrived.
         """
         sentence = "%s is ready." % model.title
         self.say(sentence)
         if not self.automated:
-            with wx.MessageDialog(self, sentence, "Download finished",
-                                  wx.OK | wx.ICON_INFORMATION) as dialog:
-                try:
-                    dialog.SetOKLabel("OK")
-                except Exception:
-                    pass
-                dialog.ShowModal()
+            try:
+                folder = model.folder()
+            except Exception:
+                folder = None
+            dialog = CompletionDialog(self, "Download finished", sentence,
+                                      folder_path=folder)
+            dialog.ShowModal()
+            dialog.Destroy()
+        if window is not None:
+            window._destroy()
         self._focus_after_download(model.key, opener)
 
     def _focus_after_download(self, key: str, opener=None) -> None:
@@ -564,8 +578,9 @@ class MainFrame(wx.Frame):
 
         folder = Path(tempfile.mkdtemp(prefix="spasht-read-"))
         target = folder / (path.stem + ".docx")
-        dialog = ProgressWindow(self, "Reading %s" % path.name,
+        window = ProgressWindow(self, "Reading %s" % path.name,
                                 on_say=self.speak_progress)
+        window.Show()
         outcome = {}
 
         def work():
@@ -578,16 +593,17 @@ class MainFrame(wx.Frame):
                 outcome["text"] = "\n\n".join(reader.document_lines(target))
             except Exception as exc:  # noqa: BLE001
                 outcome["error"] = "%s" % exc
-            finally:
-                wx.CallAfter(dialog.finish, "Finished", self.automated)
+            wx.CallAfter(done)
+
+        def done():
+            if "error" in outcome:
+                window.fail(outcome["error"], close=True)
+                self.say("The PDF could not be read: %s" % outcome["error"])
+                return
+            window.finish("Finished", close=True)
+            self.open_text_in_tts(outcome.get("text", ""), path.name)
 
         threading.Thread(target=work, name="read-pdf", daemon=True).start()
-        dialog.ShowModal()
-        dialog.Destroy()
-        if "error" in outcome:
-            self.say("The PDF could not be read: %s" % outcome["error"])
-            return
-        self.open_text_in_tts(outcome.get("text", ""), path.name)
 
     # ------------------------------------------------------------------ help
     def _open_url(self, url: str) -> None:
@@ -673,8 +689,9 @@ class MainFrame(wx.Frame):
         self._download_update(result)
 
     def _download_update(self, result) -> None:
-        dialog = ProgressWindow(self, "Downloading the new version",
+        window = ProgressWindow(self, "Downloading the new version",
                                 on_say=self.speak_progress)
+        window.Show()
         outcome = {}
 
         def work():
@@ -682,24 +699,27 @@ class MainFrame(wx.Frame):
                 path, sentence = update.apply(
                     result, paths.is_portable(),
                     progress=lambda fraction, message: wx.CallAfter(
-                        dialog.update, message, fraction),
-                    cancel=lambda: dialog.cancelled)
+                        window.update, message, fraction),
+                    cancel=lambda: window.cancelled)
                 outcome["sentence"] = sentence
                 outcome["path"] = path
             except Exception as exc:  # noqa: BLE001
                 outcome["error"] = "%s" % exc
-            finally:
-                wx.CallAfter(dialog.finish, "Finished", self.automated)
+            wx.CallAfter(done)
+
+        def done():
+            if "error" in outcome:
+                window.fail(outcome["error"], close=True)
+                self.say("The new version could not be downloaded: %s" % outcome["error"])
+                return
+            window.finish(outcome.get("sentence", "The new version was downloaded."),
+                          close=True)
+            self.say(outcome.get("sentence", "The new version was downloaded."),
+                     speak=False)
+            if paths.is_portable():
+                self.open_output_folder_for(Path(outcome["path"]).parent)
 
         threading.Thread(target=work, name="download-update", daemon=True).start()
-        dialog.ShowModal()
-        dialog.Destroy()
-        if "error" in outcome:
-            self.say("The new version could not be downloaded: %s" % outcome["error"])
-            return
-        self.say(outcome.get("sentence", "The new version was downloaded."))
-        if paths.is_portable():
-            self.open_output_folder_for(Path(outcome["path"]).parent)
 
     def open_output_folder_for(self, folder: Path) -> None:
         try:

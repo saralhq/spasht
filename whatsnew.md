@@ -38,6 +38,24 @@ It does not start playing on its own.
 
 ## Bugs fixed
 
+The progress window is a window of its own that does not block the app: five
+lines to arrow through (percentage, total size, downloaded, remaining, speed),
+then what the job is doing, a progress bar, and Stop. Escape stops at once
+without a question; closing the window while a job runs asks first. The
+milestones are still spoken, and nothing is said on a tick.
+
+A finished job ends in a window that says what was made, with Open the file,
+Open the folder and Close, and Close is the default.
+
+The speech model download shows its real progress now, counted the same way the
+OCR download is, so it can be watched and cancelled like any other job.
+
+With a screen reader running, the app now says its messages through NVDA's own
+controller client instead of staying silent: "This model is already downloaded",
+"Indra OCR is ready", a failure and its reason, and the result of a conversion
+all reach the reader. A machine without the NVDA client falls back to the app's
+own voice.
+
 A running job now has a window of its own: the line it is on, a short list of
 what has really changed, a progress bar and Cancel, with the main window left
 where it is. It says six things and no more: that it started, a quarter, a half,

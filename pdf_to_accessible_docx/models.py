@@ -187,30 +187,67 @@ class SupertonicModel(Model):
 
         return tts.model_installed()
 
+    # The files this model needs, as the package's own loader names them: the
+    # config, the indexer, the four ONNX graphs and every voice style.  The
+    # package's downloader fetches the whole repository; this fetches exactly
+    # what the reader and the voices use.
+    FILES = ("onnx/tts.json", "onnx/unicode_indexer.json", "onnx/duration_predictor.onnx",
+             "onnx/text_encoder.onnx", "onnx/vector_estimator.onnx", "onnx/vocoder.onnx",
+             "voice_styles/*.json")
+
     def download(self, progress=None, cancel=None) -> None:
         """Fetch the model into the app's own folder, and check it landed.
 
-        The model's own package does the fetching, so the file list, the pinned
-        revision and the temporary folder all come from the people who made the
-        model rather than from a guess in this file.  It moves the files into
-        place only when the whole set arrived, and this checks again afterwards:
-        a half-downloaded model must never look installed.
+        The file list, the pinned revision and the temporary folder stay the
+        model package's own, so nothing here can disagree with the files its
+        loader later looks for.  The fetching itself is this app's, through the
+        same byte meter the OCR download uses, because the package's downloader
+        reports nothing: a 398 MB download with no number is the same defect as
+        the frozen OCR count, one place further on.
+
+        The files go into a temporary folder and move into place only when the
+        whole set arrived, and this checks again afterwards: a half-downloaded
+        model must never look installed, and a failed one leaves nothing behind.
         """
-        from supertonic.loader import download_model as fetch
+        from . import engine
 
         target = self.folder()
         target.parent.mkdir(parents=True, exist_ok=True)
-        if progress:
-            progress(None, "Downloading %s, about %d megabytes"
-                     % (self.title, self.expected_mb))
-        fetch(target, "supertonic-3")
+        staging = target.parent / (".%s.tmp" % target.name)
+        shutil.rmtree(staging, ignore_errors=True)
+
+        repo, revision = self.remote()
+        try:
+            engine.fetch_files(repo, revision, staging, self.FILES,
+                               "the %s speech model" % self.title,
+                               progress=progress, cancel=cancel)
+            if target.exists():
+                shutil.rmtree(target)
+            shutil.move(str(staging), str(target))
+        except Exception:
+            shutil.rmtree(staging, ignore_errors=True)
+            shutil.rmtree(target, ignore_errors=True)
+            raise
         if not self.installed():
             shutil.rmtree(target, ignore_errors=True)
             raise OSError("The download finished but the model files are not all "
                           "there, so nothing was installed.")
         write_language_metadata(target)
         if progress:
-            progress(1.0, "%s is ready" % self.title)
+            progress(1.0, "%s is ready" % self.title, None)
+
+    @staticmethod
+    def remote():
+        """(repository, pinned revision) from the model's own package."""
+        from supertonic.config import DEFAULT_MODEL_REPO, get_model_revision
+
+        revision = get_model_revision("supertonic-3")
+        try:
+            from supertonic.config import get_model_repo
+
+            return get_model_repo("supertonic-3"), revision
+        except Exception:
+            return DEFAULT_MODEL_REPO, revision
 
 
 def write_language_metadata(folder) -> None:
