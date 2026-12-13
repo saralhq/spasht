@@ -252,7 +252,10 @@ def build_docx(elements, out_path, title, lang="hi-IN", font="Nirmala UI"):
                     cell.text = ""
                     text = row[j][1] if j < len(row) else ""
                     run = cell.paragraphs[0].add_run(safe(text))
-                    if i == 0 and row and row[j][0]:
+                    # A row can be shorter than the widest row: Indra writes one
+                    # <td> for a cell that spans several columns, so a table with a
+                    # merged header row has fewer cells in that row than below it.
+                    if i == 0 and j < len(row) and row[j][0]:
                         run.bold = True
                     _set_run_fonts(run._r.get_or_add_rPr(), font, TABLE_SIZE)
             # A header row only when Indra really called those cells th.  Marking
