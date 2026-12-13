@@ -27,7 +27,7 @@ import wx
 
 from . import __version__, paths, reader, settings as settings_module, tts, update, voices
 from . import models as models_module
-from .dialogs import AudioSourceDialog, ProgressDialog
+from .dialogs import AudioSourceDialog, ProgressWindow
 from .pages import HomePage, TtsPage
 from .pages_convert import ConvertPage, ModelsPage, ShortcutsPage, WhatsNewPage
 from .settings_dialog import SettingsDialog
@@ -179,16 +179,29 @@ class MainFrame(wx.Frame):
         return False
 
     # ---------------------------------------------------------------- words
-    def say(self, message: str, focus_status: bool = False,
-            speak: bool = True) -> None:
+    def say(self, message: str, speak: bool = True) -> None:
+        """Write the one line that says what just happened.
+
+        The line is text, never a focus stop: a screen reader reads it as
+        status, and nobody tabbing through a page lands in it.  So nothing is
+        taken away from the user to show a message, and nothing has to be
+        given back afterwards.
+        """
         self.status_line.SetLabel(message)
         self.status_line.Wrap(max(400, self.GetClientSize().width - 40))
         if self.current_page is not None:
             self.current_page.status.set_text(message)
         self.Layout()
-        if focus_status and self.current_page is not None:
-            wx.CallAfter(self.current_page.status.SetFocus)
         self._speak_status(message, speak=speak)
+
+    def speak_progress(self, sentence: str) -> None:
+        """One sentence from a progress window, under the app's speech rules.
+
+        The window asks for its milestones here, so a job speaks only where
+        progress.py allows it, and stays quiet when a screen reader is running
+        or the setting is off.
+        """
+        self._speak_status(sentence)
 
     def _speak_status(self, message: str, speak: bool = True) -> None:
         """Speak a short line ourselves, but only when nobody else will.
@@ -368,42 +381,49 @@ class MainFrame(wx.Frame):
 
     # ---------------------------------------------------------------- models
     def download_model(self, key: str, then=None) -> None:
+        """Fetch one model in a window of its own, then say it is ready."""
         model = self.registry.get(key)
         if model is None:
             return
         if not self.registry.begin_download(key):
             self.say("%s is already downloading." % model.title)
             return
-        dialog = ProgressDialog(self, "Downloading %s" % model.title)
+        # Where focus goes when this is over: the row in the model list if the
+        # list is the page in front, and otherwise the control that asked.
+        opener = wx.Window.FindFocus()
+        dialog = ProgressWindow(self, "Downloading %s" % model.title,
+                                on_say=self.speak_progress)
         failure = {}
 
         def work():
             try:
                 model.download(
                     progress=lambda fraction, message: wx.CallAfter(
-                        dialog.step, message, fraction),
+                        dialog.update, message, fraction),
                     cancel=lambda: dialog.cancelled)
             except Exception as exc:  # noqa: BLE001
                 failure["error"] = "%s" % exc
                 trace("download %s failed: %s" % (key, exc))
             finally:
-                wx.CallAfter(dialog.finish,
-                             "%s is ready." % model.title if not failure else "Stopped.",
-                             self.automated)
+                if failure:
+                    wx.CallAfter(dialog.fail,
+                                 "%s is not installed. %s" % (model.title,
+                                                              failure.get("error", "")),
+                                 self.automated)
+                else:
+                    wx.CallAfter(dialog.finish, None, self.automated)
 
         threading.Thread(target=work, name="download-%s" % key, daemon=True).start()
         dialog.ShowModal()
         dialog.Destroy()
         self.registry.end_download(key, ok=not failure)
-        if failure:
-            self.say("The %s download did not finish, so it is not installed. %s"
-                     % (model.title, failure.get("error", "")))
-        else:
-            self.say("%s is ready." % model.title)
         models_page = self.pages.get("Download Models")
         if models_page is not None:
             models_page.refresh()
         if failure:
+            self.say("The %s download did not finish, so it is not installed. %s"
+                     % (model.title, failure.get("error", "")))
+            self._focus_after_download(key, opener)
             # A download that failed must not run the continuation.  An
             # automated run asks for the model from inside the conversion, so
             # calling back into it would ask for the same model again and retry
@@ -413,11 +433,47 @@ class MainFrame(wx.Frame):
                          % (model.title, failure.get("error", "")), speak=False)
                 self.conversion_finished(False)
             return
+        self.model_ready(model, opener)
         if then is not None:
             try:
                 then()
             except Exception:
                 pass
+
+    def model_ready(self, model, opener=None) -> None:
+        """Say a download finished, in a window, then go back to its row.
+
+        A status line under the list is easy to miss, and a download that ends
+        with nothing on screen reads as a download that did not happen.  The
+        dialog is the confirmation; OK puts focus straight on the row of the
+        model that just arrived, with nothing in between.
+        """
+        sentence = "%s is ready." % model.title
+        self.say(sentence)
+        if not self.automated:
+            with wx.MessageDialog(self, sentence, "Download finished",
+                                  wx.OK | wx.ICON_INFORMATION) as dialog:
+                try:
+                    dialog.SetOKLabel("OK")
+                except Exception:
+                    pass
+                dialog.ShowModal()
+        self._focus_after_download(model.key, opener)
+
+    def _focus_after_download(self, key: str, opener=None) -> None:
+        """The model list's own row, or the control that asked for the download."""
+        page = self.pages.get("Download Models")
+        if page is not None and self.current_page is page:
+            page.focus_model(key)
+            return
+        if opener is not None:
+            try:
+                opener.SetFocus()
+                return
+            except Exception:
+                pass
+        if self.current_page is not None:
+            self.current_page.focus_first()
 
     # ---------------------------------------------------------------- output
     def open_output_folder(self) -> None:
@@ -474,7 +530,7 @@ class MainFrame(wx.Frame):
             else:
                 text = path.read_text(encoding="utf-8", errors="replace")
         except Exception as exc:  # noqa: BLE001
-            self.say("The document could not be read: %s" % exc, focus_status=True)
+            self.say("The document could not be read: %s" % exc)
             return
         self.open_text_in_tts(text, path.name)
 
@@ -490,7 +546,7 @@ class MainFrame(wx.Frame):
                     self, "Reading a PDF for audio needs the OCR model, which is "
                           "not installed. Open Download Models?", "Model not found",
                     wx.YES_NO | wx.ICON_QUESTION) as dialog:
-                dialog.SetYesNoLabels("&Download Model", "&Not now")
+                dialog.SetYesNoLabels("Download Model", "Not now")
                 if dialog.ShowModal() == wx.ID_YES:
                     self.show_page("Download Models")
             return
@@ -508,7 +564,8 @@ class MainFrame(wx.Frame):
 
         folder = Path(tempfile.mkdtemp(prefix="spasht-read-"))
         target = folder / (path.stem + ".docx")
-        dialog = ProgressDialog(self, "Reading %s" % path.name)
+        dialog = ProgressWindow(self, "Reading %s" % path.name,
+                                on_say=self.speak_progress)
         outcome = {}
 
         def work():
@@ -528,7 +585,7 @@ class MainFrame(wx.Frame):
         dialog.ShowModal()
         dialog.Destroy()
         if "error" in outcome:
-            self.say("The PDF could not be read: %s" % outcome["error"], focus_status=True)
+            self.say("The PDF could not be read: %s" % outcome["error"])
             return
         self.open_text_in_tts(outcome.get("text", ""), path.name)
 
@@ -538,8 +595,7 @@ class MainFrame(wx.Frame):
             wx.LaunchDefaultApplication(url)
             self.say("Opened %s" % url, speak=False)
         except Exception:
-            self.say("The page could not be opened. The address is %s" % url,
-                     focus_status=True)
+            self.say("The page could not be opened. The address is %s" % url)
 
     def _email_feedback(self) -> None:
         try:
@@ -609,7 +665,7 @@ class MainFrame(wx.Frame):
                          "Download it now?"),
                 "A new version is available",
                 wx.YES_NO | wx.ICON_QUESTION) as dialog:
-            dialog.SetYesNoLabels("&Download now", "&Not now")
+            dialog.SetYesNoLabels("Download now", "Not now")
             answer = dialog.ShowModal()
         if answer != wx.ID_YES:
             self.say("Nothing was downloaded.")
@@ -617,7 +673,8 @@ class MainFrame(wx.Frame):
         self._download_update(result)
 
     def _download_update(self, result) -> None:
-        dialog = ProgressDialog(self, "Downloading the new version")
+        dialog = ProgressWindow(self, "Downloading the new version",
+                                on_say=self.speak_progress)
         outcome = {}
 
         def work():
@@ -625,7 +682,7 @@ class MainFrame(wx.Frame):
                 path, sentence = update.apply(
                     result, paths.is_portable(),
                     progress=lambda fraction, message: wx.CallAfter(
-                        dialog.step, message, fraction),
+                        dialog.update, message, fraction),
                     cancel=lambda: dialog.cancelled)
                 outcome["sentence"] = sentence
                 outcome["path"] = path
@@ -699,7 +756,7 @@ class MainFrame(wx.Frame):
             with wx.MessageDialog(
                     self, "A conversion is still running. Closing now stops it.",
                     "Still converting", wx.YES_NO | wx.ICON_QUESTION) as dialog:
-                dialog.SetYesNoLabels("&Stop and close", "&Keep converting")
+                dialog.SetYesNoLabels("Stop and close", "Keep converting")
                 if dialog.ShowModal() != wx.ID_YES:
                     return
         self.settings["output_dir"] = str(self.output_dir)

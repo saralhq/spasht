@@ -24,7 +24,7 @@ from __future__ import annotations
 import wx
 
 from . import settings as settings_module
-from .widgets import escape_label
+from .widgets import describe_controls, escape_label
 
 
 class SettingButton(wx.Button):
@@ -161,14 +161,19 @@ class SettingsDialog(wx.Dialog):
         root.Add(self.panel, 1, wx.ALL | wx.EXPAND, 10)
 
         buttons = wx.BoxSizer(wx.HORIZONTAL)
-        self.reset_button = wx.Button(self, label="&Reset to defaults")
+        self.reset_button = wx.Button(self, label="Reset to defaults")
         self.reset_button.SetName("Reset to defaults")
+        self.reset_button.SetHelpText("Put every setting in this category back to "
+                                      "its default.")
         self.ok_button = wx.Button(self, id=wx.ID_OK, label="OK")
         self.ok_button.SetName("OK")
+        self.ok_button.SetHelpText("Keep these settings and close.")
         self.cancel_button = wx.Button(self, id=wx.ID_CANCEL, label="Cancel")
         self.cancel_button.SetName("Cancel")
-        self.apply_button = wx.Button(self, id=wx.ID_APPLY, label="&Apply")
+        self.cancel_button.SetHelpText("Close without keeping the changes. Escape.")
+        self.apply_button = wx.Button(self, id=wx.ID_APPLY, label="Apply")
         self.apply_button.SetName("Apply")
+        self.apply_button.SetHelpText("Keep these settings and leave the window open.")
         for button in (self.reset_button, self.ok_button, self.cancel_button,
                        self.apply_button):
             buttons.Add(button, 0, wx.RIGHT, 8)
@@ -189,6 +194,7 @@ class SettingsDialog(wx.Dialog):
         self.Bind(wx.EVT_CLOSE, lambda _event: self._on_cancel(None))
 
         self._build_category(settings_module.CATEGORIES[0])
+        describe_controls(self)
         self.categories.SetFocus()
 
     # ------------------------------------------------------------------ words
