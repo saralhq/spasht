@@ -20,7 +20,8 @@ import wx
 
 from . import settings as settings_module
 from . import tts, voices
-from .widgets import (FocusableLabel, StatusControl, escape_label, heading,
+from .shortcuts import button_caption
+from .widgets import (FocusableLabel, StatusControl, heading,
                       labelled_button, show_menu)
 
 HOME_HEADING = ("Spasht home. Menu bar: Application, Tools, Help. Press Alt for the "
@@ -478,10 +479,10 @@ class TtsPage(Page):
     # ----------------------------------------------------------------- play
     def _set_play_label(self, word: str) -> None:
         if word == "Pause":
-            self.play_button.SetLabel(escape_label("&Pause\tCtrl+P"))
+            self.play_button.SetLabel(button_caption("&Pause\tCtrl+P"))
             self.play_button.SetName("Pause. Pauses the audio. Ctrl+P.")
         else:
-            self.play_button.SetLabel(escape_label("&Play\tCtrl+P"))
+            self.play_button.SetLabel(button_caption("&Play\tCtrl+P"))
             self.play_button.SetName("Play. Plays the generated audio. Ctrl+P.")
 
     def on_play(self, _event=None):

@@ -36,3 +36,27 @@ SHORTCUTS = (
 def as_text() -> str:
     """The list as one line per shortcut, for a read-only page."""
     return "\n".join("%s  %s" % (keys, what) for keys, what in SHORTCUTS)
+
+
+def button_caption(label: str) -> str:
+    """Keep wx mnemonic markers, but separate a button shortcut visibly."""
+    title, sep, shortcut = label.partition("\t")
+    return f"{title}  ({shortcut})" if sep and shortcut else title
+
+
+def button_name(label: str) -> str:
+    """Read the label without wx's mnemonic markup or the shortcut suffix."""
+    title = label.partition("\t")[0]
+    result = []
+    i = 0
+    while i < len(title):
+        char = title[i]
+        if char == "&":
+            if i + 1 < len(title) and title[i + 1] == "&":
+                result.append("&")
+                i += 2
+                continue
+        else:
+            result.append(char)
+        i += 1
+    return "".join(result)

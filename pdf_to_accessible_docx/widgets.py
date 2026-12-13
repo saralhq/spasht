@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import wx
 
+from .shortcuts import button_caption, button_name
+
 
 def escape_label(text) -> str:
     """An ampersand in a wx label marks a mnemonic; a sentence must not have one."""
@@ -67,8 +69,8 @@ def heading(parent, text: str) -> FocusableLabel:
 
 def labelled_button(parent, label: str, name: str = None):
     """A button whose shortcut is part of its own name, as the app's style has it."""
-    button = big(wx.Button(parent, label=escape_label(label)))
-    button.SetName(name or label.split("\t")[0])
+    button = big(wx.Button(parent, label=button_caption(label)))
+    button.SetName(name or button_name(label))
     return button
 
 

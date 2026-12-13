@@ -21,6 +21,7 @@ from .core import ConversionError, ConvertOptions, convert_pdf
 from .dialogs import AboutModelDialog, ProgressDialog
 from .engine import ConversionCancelled
 from .pages import Page
+from .shortcuts import button_caption
 from .widgets import FocusableLabel, escape_label, heading, labelled_button
 
 CONVERT_HEADING = ("Convert PDF. Choose a PDF, then press Convert. "
@@ -157,7 +158,7 @@ class ConvertPage(Page):
         """Empty, one PDF, or several: the controls change, the page does not."""
         count = len(self.files)
         if count == 0:
-            self.open_button.SetLabel(escape_label("&Open a PDF to convert\tCtrl+O"))
+            self.open_button.SetLabel(button_caption("&Open a PDF to convert\tCtrl+O"))
             self.open_button.SetName("Open a PDF to convert")
             self.open_button.Enable(True)
             self.multiple_button.Enable(True)
@@ -166,7 +167,7 @@ class ConvertPage(Page):
             self.file_list.Clear()
         elif count == 1:
             name = self.files[0].name
-            self.open_button.SetLabel(escape_label("Selected PDF: %s\tCtrl+O" % name))
+            self.open_button.SetLabel(button_caption("Selected PDF: %s\tCtrl+O" % escape_label(name)))
             self.open_button.SetName("Selected PDF: %s" % name)
             self.open_button.Enable(True)
             self.multiple_button.Enable(False)
@@ -440,11 +441,11 @@ class ModelsPage(Page):
         self.about_button.Show()
         state = self.frame.registry.state(model.key)
         if state == models_module.NOT_INSTALLED:
-            self.action_button.SetLabel(escape_label("&Download Model"))
+            self.action_button.SetLabel(button_caption("&Download Model"))
             self.action_button.SetName("Download Model")
             self.action_button.Enable(True)
         else:
-            self.action_button.SetLabel(escape_label("&Delete Model"))
+            self.action_button.SetLabel(button_caption("&Delete Model"))
             self.action_button.SetName("Delete Model")
             self.action_button.Enable(state == models_module.INSTALLED)
         self.sizer.Layout()

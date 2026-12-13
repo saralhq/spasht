@@ -339,3 +339,12 @@ def test_every_say_call_uses_a_keyword_say_accepts():
                 if keyword.arg is not None and keyword.arg not in allowed:
                     offenders.append("%s:%d says %s=" % (path.name, node.lineno, keyword.arg))
     assert not offenders, offenders
+
+
+def test_button_caption_keeps_native_mnemonics_and_spaces_out_shortcuts():
+    assert shortcuts.button_caption("&Convert\tCtrl+Enter") == "&Convert  (Ctrl+Enter)"
+    assert shortcuts.button_name("&Multiple PDF select\tCtrl+Shift+O") == "Multiple PDF select"
+    assert shortcuts.button_caption("Selected PDF: R&&D.pdf\tCtrl+O") == (
+        "Selected PDF: R&&D.pdf  (Ctrl+O)")
+    assert shortcuts.button_name("Selected PDF: R&&D.pdf\tCtrl+O") == "Selected PDF: R&D.pdf"
+    assert shortcuts.button_caption("Convert your &text") == "Convert your &text"
