@@ -304,3 +304,38 @@ def test_the_shortcut_list_is_one_list():
     for keys in ("Ctrl+Enter", "Ctrl+P", "Ctrl+S", "F1", "Alt+1"):
         assert keys in text, keys
     assert len(shortcuts.SHORTCUTS) >= 15
+
+
+def test_every_say_call_uses_a_keyword_say_accepts():
+    """A keyword say() does not take killed every automated run, silently.
+
+    1.1 called say(..., speak=False) in seven places while say() took only
+    focus_status.  The TypeError ended the automated run before it converted,
+    and the exception handler then used the same keyword, so the process sat
+    there with no error at all.  A blind user would have seen the same thing
+    as the CI: nothing.
+    """
+    import ast
+    import inspect
+
+    from pdf_to_accessible_docx.gui import MainFrame
+    from pdf_to_accessible_docx.pages import Page
+
+    allowed = set(inspect.signature(MainFrame.say).parameters) - {"self"}
+    assert "speak" in allowed
+    assert "speak" in inspect.signature(Page.say).parameters
+    assert inspect.signature(MainFrame.say).parameters["speak"].default is True
+
+    offenders = []
+    for path in sorted((ROOT / "pdf_to_accessible_docx").glob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            if not isinstance(func, ast.Attribute) or func.attr != "say":
+                continue
+            for keyword in node.keywords:
+                if keyword.arg is not None and keyword.arg not in allowed:
+                    offenders.append("%s:%d says %s=" % (path.name, node.lineno, keyword.arg))
+    assert not offenders, offenders

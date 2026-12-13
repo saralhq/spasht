@@ -178,7 +178,8 @@ class MainFrame(wx.Frame):
         return False
 
     # ---------------------------------------------------------------- words
-    def say(self, message: str, focus_status: bool = False) -> None:
+    def say(self, message: str, focus_status: bool = False,
+            speak: bool = True) -> None:
         self.status_line.SetLabel(message)
         self.status_line.Wrap(max(400, self.GetClientSize().width - 40))
         if self.current_page is not None:
@@ -186,15 +187,15 @@ class MainFrame(wx.Frame):
         self.Layout()
         if focus_status and self.current_page is not None:
             wx.CallAfter(self.current_page.status.SetFocus)
-        self._speak_status(message)
+        self._speak_status(message, speak=speak)
 
-    def _speak_status(self, message: str) -> None:
+    def _speak_status(self, message: str, speak: bool = True) -> None:
         """Speak a short line ourselves, but only when nobody else will.
 
         With a screen reader running the app stays silent: the reader is
         already reading, and two voices over each other is worse than quiet.
         """
-        if not self.settings.get("speak_status", True) or not message:
+        if not speak or not self.settings.get("speak_status", True) or not message:
             return
         if screen_reader_running() or self._busy_speaking:
             return

@@ -64,9 +64,10 @@ class Page(wx.Panel):
         """Called when the page is left.  Nothing is said from here."""
 
     # -- helpers ------------------------------------------------------------
-    def say(self, message: str, focus_status: bool = False) -> None:
+    def say(self, message: str, focus_status: bool = False,
+            speak: bool = True) -> None:
         self.status.set_text(message)
-        self.frame.say(message, focus_status=focus_status)
+        self.frame.say(message, focus_status=focus_status, speak=speak)
 
     def back_button(self, label="&Back"):
         button = labelled_button(self, label + "\tEscape", "Back")
