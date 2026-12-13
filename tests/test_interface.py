@@ -339,3 +339,76 @@ def test_every_say_call_uses_a_keyword_say_accepts():
                 if keyword.arg is not None and keyword.arg not in allowed:
                     offenders.append("%s:%d says %s=" % (path.name, node.lineno, keyword.arg))
     assert not offenders, offenders
+
+
+def test_no_label_shows_or_speaks_a_mnemonic_ampersand():
+    """A marker in a button's own text is read aloud as "and".
+
+    The screen reader reads the control's text, not the name the app set, so
+    "&Convert PDF  (Alt+1)" is heard as "and Convert PDF Alt+1".  The words
+    stay, the shortcut stays beside them, the marker goes.
+    """
+    assert shortcuts.button_caption("&Convert\tCtrl+Enter") == "Convert  (Ctrl+Enter)"
+    assert shortcuts.button_name("&Multiple PDF select\tCtrl+Shift+O") == "Multiple PDF select"
+    # A literal ampersand in a file name still arrives as one ampersand.
+    assert shortcuts.button_caption("Selected PDF: R&&D.pdf\tCtrl+O") == (
+        "Selected PDF: R&D.pdf  (Ctrl+O)")
+    assert shortcuts.button_name("Selected PDF: R&&D.pdf\tCtrl+O") == "Selected PDF: R&D.pdf"
+    assert shortcuts.button_caption("Convert your &text") == "Convert your text"
+
+    for label in ("&Convert PDF\tAlt+1", "&Open a PDF to convert\tCtrl+O", "&Delete Model"):
+        assert "&" not in shortcuts.button_caption(label), label
+        assert "&" not in shortcuts.button_name(label), label
+
+
+# ------------------------------------------------------------------- speech
+def test_the_models_waveform_is_flattened_before_it_is_written():
+    """"Only 0-dimensional arrays can be converted to Python scalars".
+
+    supertonic returns (1, samples): one channel wrapped in an extra
+    dimension.  Iterating that gives rows, and a row is an array, so every
+    sample conversion raised before a word was written.
+    """
+    numpy = __import__("pytest").importorskip("numpy")
+    from pdf_to_accessible_docx.tts import _to_int16
+
+    two_d = numpy.zeros((1, 4), dtype="float32")
+    assert _to_int16(two_d) == [0, 0, 0, 0]
+    assert len(_to_int16(numpy.array([[0.5, -0.5]]))) == 2
+    assert _to_int16([0.0, 1.0, -1.0]) == [0, 32767, -32767]
+
+
+def test_a_number_that_arrives_as_a_one_value_array_is_read_as_a_number():
+    numpy = __import__("pytest").importorskip("numpy")
+    from pdf_to_accessible_docx.tts import _one_number
+
+    assert _one_number(numpy.array([44100])) == 44100.0
+    assert _one_number(numpy.float32(0.5)) == 0.5
+    assert _one_number(None, 3.0) == 3.0
+
+
+def test_a_piece_of_audio_is_written_from_the_shape_the_model_returns(tmp_path):
+    """The whole path, with the model's own return shape and no model."""
+    numpy = __import__("pytest").importorskip("numpy")
+    import wave
+
+    from pdf_to_accessible_docx import tts
+
+    class FakeModel:
+        sample_rate = numpy.array([44100])  # a number, as an array
+
+        def get_voice_style(self, voice_name=None):
+            return object()
+
+        def synthesize(self, text, voice_style=None, total_steps=8, speed=1.0, lang=None):
+            return numpy.zeros((1, 441), dtype="float32"), numpy.float64(0.01)
+
+    engine = tts.Engine()
+    engine._tts = FakeModel()
+    engine._styles["M1"] = object()
+    out = tmp_path / "speech.wav"
+    rendered = engine.render("one short line", out, voice="Meera", language="en")
+    assert rendered.pieces == 1
+    with wave.open(str(out), "rb") as handle:
+        assert handle.getnframes() == 441, handle.getnframes()
+        assert handle.getframerate() == 44100

@@ -107,11 +107,43 @@ def pieces(text: str, limit: int = MAX_PIECE_CHARS) -> list[str]:
     return found
 
 
+def _one_number(value, default=0.0):
+    """One number out of whatever the model returned.
+
+    The model hands back numpy values, and a value that looks like a number can
+    be an array holding one: converting that to a float raises "only
+    0-dimensional arrays can be converted to Python scalars" and stops the run
+    before a single word is written.
+    """
+    if getattr(value, "ndim", 0) > 0:
+        try:
+            return float(value.reshape(-1)[0])
+        except Exception:  # noqa: BLE001  (empty, or not an array after all)
+            return default
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _flat_samples(samples):
+    """The samples as one flat list of floats, whatever shape they arrived in.
+
+    supertonic returns a (1, samples) array: one channel, wrapped in an extra
+    dimension.  Iterating that gives rows, and a row is an array, so every
+    conversion of a sample to a float raised "only 0-dimensional arrays can be
+    converted to Python scalars" before any audio was written.
+    """
+    if getattr(samples, "ndim", 1) > 1:
+        samples = samples.reshape(-1)
+    return [_one_number(value) for value in samples]
+
+
 def _to_int16(samples):
     """Float samples in [-1, 1] to the 16-bit values a WAV file holds."""
     out = []
-    for value in samples:
-        clipped = max(-1.0, min(1.0, float(value)))
+    for value in _flat_samples(samples):
+        clipped = max(-1.0, min(1.0, value))
         out.append(int(round(clipped * 32767.0)))
     return out
 
@@ -220,8 +252,8 @@ class Engine:
             raise SpeechError("Enter text to generate audio.")
         style = self.style(voice)
         code = languages_module.clean(language, self.languages()) or (language or "")
-        speed = float(speed or 1.0)
-        steps = int(steps or 8)
+        speed = _one_number(speed, 1.0) or 1.0
+        steps = int(_one_number(steps, 8)) or 8
 
         out_path = Path(out_path)
         out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -238,7 +270,7 @@ class Engine:
                 wav, duration = tts.synthesize(
                     piece, voice_style=style, total_steps=steps, speed=speed,
                     lang=code or None)
-                rate = int(getattr(tts, "sample_rate", 44100) or 44100)
+                rate = int(_one_number(getattr(tts, "sample_rate", 44100), 44100) or 44100)
                 if writer is None:
                     handle = wave.open(str(out_path), "wb")
                     handle.setnchannels(1)
@@ -252,7 +284,7 @@ class Engine:
                 # writeframes, not writeframesraw: it keeps the length in the
                 # header right, so the file can be played while it grows.
                 writer.writeframes(bytes(frames))
-                started += float(duration or 0.0)
+                started += _one_number(duration, 0.0)
 
                 one = piece_dir / ("piece-%04d.wav" % index)
                 _write_wav(one, samples, rate)
@@ -309,7 +341,7 @@ def _write_wav(path, samples, rate) -> None:
     try:
         handle.setnchannels(1)
         handle.setsampwidth(2)
-        handle.setframerate(int(rate))
+        handle.setframerate(int(_one_number(rate, 44100)))
         frames = bytearray()
         for value in samples:
             frames += int(value).to_bytes(2, "little", signed=True)
@@ -395,6 +427,9 @@ class QueuePlayer:
         self.finished_run = False
         self._current = None
         self._failed = False
+        # Set while this class itself stops the control, so the STOP event it
+        # fires is not mistaken for "this piece finished".
+        self._stopping = False
         self.control = wx.media.MediaCtrl(window, style=wx.SIMPLE_BORDER)
         self.control.Hide()
         self.control.Bind(wx.media.EVT_MEDIA_FINISHED, self._on_finished)
@@ -465,6 +500,14 @@ class QueuePlayer:
         path = self.queue.pop(0)
         self._current = path
         try:
+            # A control that has just finished a file will not play another one
+            # until it is stopped: Load returns success, no audio arrives, and
+            # the window looks like Play did nothing at all.
+            self._stopping = True
+            try:
+                self.control.Stop()
+            finally:
+                self._stopping = False
             loaded = self.control.Load(str(path))
         except Exception:
             loaded = False
@@ -488,7 +531,7 @@ class QueuePlayer:
             self.on_state("playing")
 
     def _on_finished(self, _event) -> None:
-        if self.paused:
+        if self.paused or self._stopping:
             return
         self.playing = False
         self._next()

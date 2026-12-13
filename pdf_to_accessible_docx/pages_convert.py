@@ -18,17 +18,39 @@ from . import models as models_module
 from . import shortcuts as shortcuts_module
 from . import paths, reader
 from .core import ConversionError, ConvertOptions, convert_pdf
-from .dialogs import AboutModelDialog, ProgressDialog
+from .dialogs import AboutModelDialog, CompletionDialog, ProgressWindow
 from .engine import ConversionCancelled
 from .pages import Page
-from .widgets import FocusableLabel, escape_label, heading, labelled_button
+from .shortcuts import button_caption
+from .widgets import (FocusableLabel, caption, escape_label, heading,
+                      labelled_button)
 
 CONVERT_HEADING = ("Convert PDF. Choose a PDF, then press Convert. "
                    "Menu bar: Convert PDF, Tools, Help.")
 MODELS_HEADING = ("Download Models. Each model is downloaded once and then works "
-                  "offline. Menu bar: Application, Tools, Help.")
+                  "offline. Press Enter on a model to download it. "
+                  "Menu bar: Application, Tools, Help.")
 WHATS_NEW_HEADING = ("What's new. The notes for the version you are running. "
                      "Menu bar: Application, Tools, Help.")
+
+
+def application_menu(page):
+    """The Application menu on a page that has no list of its own.
+
+    One list, used by the pages that share it, so the same menu cannot mean two
+    different things on two pages.
+    """
+    return [
+        ("&Convert PDF\tAlt+1", "Open the Convert PDF page",
+         lambda: page.frame.show_page("Convert PDF")),
+        ("Convert PDF and document and text into &audio\tAlt+2",
+         "Make audio from a PDF, a document, a text file or typed text",
+         lambda: page.frame.open_audio_source()),
+        ("Open output &folder", "Open the folder documents are saved in",
+         lambda: page.frame.open_output_folder()),
+        (None, None, None),
+        ("E&xit\tCtrl+Q", "Close the app", lambda: page.frame.Close()),
+    ]
 
 
 def megabytes_text(model) -> str:
@@ -61,13 +83,13 @@ class ConvertPage(Page):
         self.sizer.Add(self.open_button, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 12)
         self.sizer.Add(self.multiple_button, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 12)
 
-        self.list_label = FocusableLabel(self, label="Chosen PDF files, in the order chosen")
+        self.list_label = caption(self, "Chosen PDF files, in the order chosen")
         self.file_list = wx.ListBox(self, style=wx.LB_SINGLE | wx.LB_NEEDED_SB, size=(-1, 160))
         self.file_list.SetName("Chosen PDF files, in the order chosen")
         self.sizer.Add(self.list_label, 0, wx.LEFT, 12)
         self.sizer.Add(self.file_list, 1, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 12)
 
-        self.model_label = FocusableLabel(self, label="OCR model")
+        self.model_label = caption(self, "OCR model")
         self.model_choice = wx.ComboBox(self, style=wx.CB_READONLY, choices=["Indra"])
         self.model_choice.SetSelection(0)
         self.model_choice.SetName("OCR model. Indra. The OCR model used to read "
@@ -88,10 +110,7 @@ class ConvertPage(Page):
         self.listen_button.Enable(False)
         self.sizer.Add(self.listen_button, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 12)
 
-        self.sizer.Add(FocusableLabel(self, label="Status"), 0, wx.LEFT, 12)
         self.sizer.Add(self.status, 0, wx.ALL | wx.EXPAND, 12)
-        self.back = self.back_button()
-        self.sizer.Add(self.back, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
 
         self.open_button.Bind(wx.EVT_BUTTON, lambda _event: self.on_open(False))
         self.multiple_button.Bind(wx.EVT_BUTTON, lambda _event: self.on_open(True))
@@ -138,7 +157,7 @@ class ConvertPage(Page):
 
     def on_delete(self, _event=None):
         if not self.files:
-            self.say("No PDF is chosen.", focus_status=True)
+            self.say("No PDF is chosen.")
             return
         if len(self.files) == 1:
             removed = self.files.pop()
@@ -157,7 +176,7 @@ class ConvertPage(Page):
         """Empty, one PDF, or several: the controls change, the page does not."""
         count = len(self.files)
         if count == 0:
-            self.open_button.SetLabel(escape_label("&Open a PDF to convert\tCtrl+O"))
+            self.open_button.SetLabel(button_caption("&Open a PDF to convert\tCtrl+O"))
             self.open_button.SetName("Open a PDF to convert")
             self.open_button.Enable(True)
             self.multiple_button.Enable(True)
@@ -166,7 +185,7 @@ class ConvertPage(Page):
             self.file_list.Clear()
         elif count == 1:
             name = self.files[0].name
-            self.open_button.SetLabel(escape_label("Selected PDF: %s\tCtrl+O" % name))
+            self.open_button.SetLabel(button_caption("Selected PDF: %s\tCtrl+O" % escape_label(name)))
             self.open_button.SetName("Selected PDF: %s" % name)
             self.open_button.Enable(True)
             self.multiple_button.Enable(False)
@@ -214,21 +233,14 @@ class ConvertPage(Page):
         self.convert_button.Enable(False)
         self.listen_button.Enable(False)
         targets = self._targets()
-        dialog = ProgressDialog(self, "Converting %d file%s" % (
+        # The window does not block the app: the page stays usable while the
+        # work runs, and _finished is what puts everything back afterwards.
+        window = ProgressWindow(self, "Converting %d file%s" % (
             len(targets), "" if len(targets) == 1 else "s"),
-            on_cancel=self._mark_cancelled)
-        self._dialog = dialog
-        threading.Thread(target=self._worker, args=(dialog, targets), daemon=True).start()
-        dialog.ShowModal()
-        dialog.Destroy()
-        self._dialog = None
-        self.busy = False
-        self._set_state()
-        if self.last_output is not None:
-            self.listen_button.Enable(True)
-            self.convert_button.SetFocus()
-        else:
-            self.convert_button.SetFocus()
+            on_cancel=self._mark_cancelled, on_say=self.frame.speak_progress)
+        self._dialog = window
+        window.Show()
+        threading.Thread(target=self._worker, args=(window, targets), daemon=True).start()
 
     def _targets(self):
         """One output file per PDF, and nothing already on disk is replaced."""
@@ -294,11 +306,31 @@ class ConvertPage(Page):
         from pdf_to_accessible_docx.gui import trace
 
         trace("converted %d, failed %d" % (len(done), len(problems)))
+        automated = getattr(self.frame, "automated", False)
         try:
-            dialog.finish("Finished", close=getattr(self.frame, "automated", False))
+            dialog.finish(message, close=automated)
         except Exception:
             pass
-        self.say(message, focus_status=True)
+        self.say(message, speak=False)
+        self.busy = False
+        self._set_state()
+        if self.last_output is not None:
+            self.listen_button.Enable(True)
+        if not automated:
+            # What was made, then the two things worth doing with it.  Close is
+            # the default, so Enter finishes the job.
+            confirmation = CompletionDialog(
+                self, "Conversion finished", message,
+                file_path=(done[-1].output_path if done else None),
+                folder_path=Path(self.frame.output_dir))
+            confirmation.ShowModal()
+            confirmation.Destroy()
+        try:
+            dialog._destroy()
+        except Exception:
+            pass
+        self._dialog = None
+        self.convert_button.SetFocus()
         self.frame.conversion_finished(done)
 
     def on_listen(self, _event=None):
@@ -309,7 +341,7 @@ class ConvertPage(Page):
         try:
             text = "\n\n".join(reader.document_lines(self.last_output))
         except Exception as exc:  # noqa: BLE001
-            self.say("The Word file could not be read: %s" % exc, focus_status=True)
+            self.say("The Word file could not be read: %s" % exc)
             return
         self.frame.open_text_in_tts(text, Path(self.last_output).name)
 
@@ -396,13 +428,11 @@ class ModelsPage(Page):
         row.Add(self.about_button, 0)
         self.sizer.Add(row, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
 
-        self.sizer.Add(FocusableLabel(self, label="Status"), 0, wx.LEFT, 12)
         self.sizer.Add(self.status, 0, wx.ALL | wx.EXPAND, 12)
-        self.back = self.back_button()
-        self.sizer.Add(self.back, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
         self.sizer.AddStretchSpacer()
 
         self.rows.Bind(wx.EVT_LISTBOX, self._on_row)
+        self.rows.Bind(wx.EVT_KEY_DOWN, self._on_row_key)
         self.action_button.Bind(wx.EVT_BUTTON, lambda _event: self.on_action())
         self.about_button.Bind(wx.EVT_BUTTON, lambda _event: self.on_about())
         self.refresh()
@@ -440,23 +470,52 @@ class ModelsPage(Page):
         self.about_button.Show()
         state = self.frame.registry.state(model.key)
         if state == models_module.NOT_INSTALLED:
-            self.action_button.SetLabel(escape_label("&Download Model"))
+            self.action_button.SetLabel(button_caption("&Download Model"))
             self.action_button.SetName("Download Model")
             self.action_button.Enable(True)
         else:
-            self.action_button.SetLabel(escape_label("&Delete Model"))
+            self.action_button.SetLabel(button_caption("&Delete Model"))
             self.action_button.SetName("Delete Model")
             self.action_button.Enable(state == models_module.INSTALLED)
         self.sizer.Layout()
 
     # --------------------------------------------------------------- actions
+    def _on_row_key(self, event):
+        """Enter on a row does what the row is for: download, or say it is here."""
+        if event.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            self.on_download()
+        else:
+            event.Skip()
+
     def on_action(self, _event=None):
+        """The row's own action: download a missing model, delete an installed one."""
         model = self.selected_model()
         if model is None:
             return
-        state = self.frame.registry.state(model.key)
-        if state == models_module.NOT_INSTALLED:
-            self.frame.download_model(model.key, then=self.refresh)
+        if self.frame.registry.state(model.key) == models_module.NOT_INSTALLED:
+            self.on_download()
+        else:
+            self.on_delete()
+
+    def on_download(self, _event=None):
+        """Start the download for the row in the list, or say why not."""
+        model = self.selected_model()
+        if model is None:
+            return
+        if self.frame.registry.state(model.key) != models_module.NOT_INSTALLED:
+            self.say("This model is already downloaded.")
+            self.rows.SetFocus()
+            return
+        self.frame.download_model(model.key, then=self.refresh)
+
+    def on_delete(self, _event=None):
+        """Delete the row in the list, or arrange it for when the job lets go."""
+        model = self.selected_model()
+        if model is None:
+            return
+        if self.frame.registry.state(model.key) == models_module.NOT_INSTALLED:
+            self.say("This model is not downloaded yet.")
+            self.rows.SetFocus()
             return
         outcome = self.frame.registry.request_delete(model.key)
         if outcome == "pending":
@@ -467,6 +526,15 @@ class ModelsPage(Page):
             self.say(models_module.DELETE_FAILED_TEXT)
         self.refresh()
         self.action_button.SetFocus()
+
+    def focus_model(self, key) -> None:
+        """Put focus on one model's row, and nothing between it and the user."""
+        for index, model in enumerate(self._model_rows()):
+            if model.key == key:
+                self.rows.SetSelection(index)
+                self.rows.EnsureVisible(index)
+                break
+        self.rows.SetFocus()
 
     def on_about(self, _event=None):
         model = self.selected_model()
@@ -482,17 +550,15 @@ class ModelsPage(Page):
         self.rows.SetFocus()
 
     def menu_items(self):
+        """This page's own menu first: the model in the list, then the app's."""
         return [
-            ("&Convert PDF\tAlt+1", "Open the Convert PDF page",
-             lambda: self.frame.show_page("Convert PDF")),
-            ("Convert PDF and document and text into &audio\tAlt+2",
-             "Make audio from a PDF, a document, a text file or typed text",
-             lambda: self.frame.open_audio_source()),
-            ("Open output &folder", "Open the folder documents are saved in",
-             lambda: self.frame.open_output_folder()),
+            ("&Download Model", "Download the model in the list",
+             lambda: self.on_download()),
+            ("&Delete Model", "Delete the model in the list",
+             lambda: self.on_delete()),
+            ("&About", "About the model in the list", lambda: self.on_about()),
             (None, None, None),
-            ("E&xit\tCtrl+Q", "Close the app", lambda: self.frame.Close()),
-        ]
+        ] + application_menu(self)
 
 
 class WhatsNewPage(Page):
@@ -508,10 +574,7 @@ class WhatsNewPage(Page):
         self.body = wx.TextCtrl(self, style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_RICH2)
         self.body.SetName("What's new in this version")
         self.sizer.Add(self.body, 1, wx.LEFT | wx.RIGHT | wx.EXPAND, 12)
-        self.sizer.Add(FocusableLabel(self, label="Status"), 0, wx.LEFT, 12)
         self.sizer.Add(self.status, 0, wx.ALL | wx.EXPAND, 12)
-        self.back = self.back_button()
-        self.sizer.Add(self.back, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
         self.reload()
 
     def notes_path(self) -> Path:
@@ -530,7 +593,7 @@ class WhatsNewPage(Page):
         self.body.SetFocus()
 
     def menu_items(self):
-        return ModelsPage.menu_items(self)
+        return application_menu(self)
 
 
 class ShortcutsPage(Page):
@@ -549,13 +612,10 @@ class ShortcutsPage(Page):
         self.body.SetName("Keyboard shortcuts, one per line")
         self.body.SetValue(shortcuts_module.as_text())
         self.sizer.Add(self.body, 1, wx.LEFT | wx.RIGHT | wx.EXPAND, 12)
-        self.sizer.Add(FocusableLabel(self, label="Status"), 0, wx.LEFT, 12)
         self.sizer.Add(self.status, 0, wx.ALL | wx.EXPAND, 12)
-        self.back = self.back_button()
-        self.sizer.Add(self.back, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
 
     def focus_first(self):
         self.body.SetFocus()
 
     def menu_items(self):
-        return ModelsPage.menu_items(self)
+        return application_menu(self)

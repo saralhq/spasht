@@ -38,6 +38,72 @@ It does not start playing on its own.
 
 ## Bugs fixed
 
+A page's heading is plain text now, out of the Tab order, so tabbing back to
+the top no longer reads the whole page description again. The description is
+said once, when the page opens.
+
+Play plays the file that was written, and the player stops the audio control
+before loading the next file: a control that has just finished a file will not
+play another one, which is why Play could do nothing at all. If nothing starts,
+the app now says so and gives the path of the audio file to open.
+
+The progress window is a window of its own that does not block the app: five
+lines to arrow through (percentage, total size, downloaded, remaining, speed),
+then what the job is doing, a progress bar, and Stop. Escape stops at once
+without a question; closing the window while a job runs asks first. The
+milestones are still spoken, and nothing is said on a tick.
+
+A finished job ends in a window that says what was made, with Open the file,
+Open the folder and Close, and Close is the default.
+
+The speech model download shows its real progress now, counted the same way the
+OCR download is, so it can be watched and cancelled like any other job.
+
+With a screen reader running, the app now says its messages through NVDA's own
+controller client instead of staying silent: "This model is already downloaded",
+"Indra OCR is ready", a failure and its reason, and the result of a conversion
+all reach the reader. A machine without the NVDA client falls back to the app's
+own voice.
+
+A running job now has a window of its own: the line it is on, a short list of
+what has really changed, a progress bar and Cancel, with the main window left
+where it is. It says six things and no more: that it started, a quarter, a half,
+three quarters, that it finished, or that it failed. Nothing is said on every
+tick, and the same sentence is never said twice. Focus opens on the list and
+Escape cancels; the line is text, never an edit box.
+
+The model download shows the real number of megabytes, counted by the
+downloader itself. The old count was measured from the model's folder, which
+only changes when a whole file has landed, so it sat at 21 of about 89 MB for
+most of the download.
+
+A finished model download now says so in a window, and OK puts focus straight
+on that model's row in the list. Enter on a row downloads that model; on an
+installed model it says it is already downloaded. The Application menu offers
+Download Model, Delete Model and About for the row in the list.
+
+No label shows or speaks an ampersand any more: a mnemonic marker is read aloud
+as "and". Every button shows its shortcut beside its words instead, and every
+control on every page has a name and a description a screen reader reads.
+
+The status line on every page is text now, not a read-only edit box: it is not
+a Tab stop, so it cannot be landed in by accident and it cannot sit between a
+dialog and the list the user wants next.
+
+There is no Back button on any page any more: Escape is the way back to the
+home page from everywhere, and the shortcut list says so once.
+
+Text to voice now reads top to bottom in the order the work happens: the text,
+then Voice, then Language, then Generate, then Play. Each dropdown carries its
+label as its own name, so Tab says it once instead of twice. A page's
+description is read when the page opens and is on the heading when you go back
+to it, instead of being repeated at every control.
+
+Audio from the Text to voice page is written again. The speech model returns
+its waveform as one channel wrapped in an extra dimension, and converting a
+row of that to a number raised "only 0-dimensional arrays can be converted to
+Python scalars" before a single word was written.
+
 The progress step that said "Checking the Hindi text" no longer names a
 language from a string in the code. Where a language is named at all, the name
 comes from the model, and when the model does not name it the step does not

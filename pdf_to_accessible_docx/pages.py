@@ -20,8 +20,9 @@ import wx
 
 from . import settings as settings_module
 from . import tts, voices
-from .widgets import (FocusableLabel, StatusControl, escape_label, heading,
-                      labelled_button, show_menu)
+from .shortcuts import button_caption
+from .widgets import (FocusableLabel, StatusControl, caption, describe_controls,
+                      heading, labelled_button, show_menu)
 
 HOME_HEADING = ("Spasht home. Menu bar: Application, Tools, Help. Press Alt for the "
                 "menu bar. Press F1 for all shortcuts.")
@@ -44,6 +45,14 @@ class Page(wx.Panel):
         self.SetSizer(self.sizer)
         self.status = StatusControl(self)
         self.build()
+        describe_controls(self)
+
+    def opening_words(self) -> str:
+        """What this page says about itself when it opens, and only then."""
+        heading = getattr(self, "heading", None)
+        if heading is None:
+            return ""
+        return getattr(heading, "description", "") or heading.GetHelpText() or ""
 
     # -- to be filled in by each page --------------------------------------
     def build(self) -> None:
@@ -64,15 +73,10 @@ class Page(wx.Panel):
         """Called when the page is left.  Nothing is said from here."""
 
     # -- helpers ------------------------------------------------------------
-    def say(self, message: str, focus_status: bool = False,
-            speak: bool = True) -> None:
+    def say(self, message: str, speak: bool = True) -> None:
+        """The page's own line, then the window's: text, never a focus stop."""
         self.status.set_text(message)
-        self.frame.say(message, focus_status=focus_status, speak=speak)
-
-    def back_button(self, label="&Back"):
-        button = labelled_button(self, label + "\tEscape", "Back")
-        button.Bind(wx.EVT_BUTTON, lambda _event: self.frame.go_home(self))
-        return button
+        self.frame.say(message, speak=speak)
 
     def context_items(self):
         """What the Apps key offers here: this page's own commands."""
@@ -127,12 +131,13 @@ class HomePage(Page):
         self.voice_button.Bind(wx.EVT_BUTTON, lambda _e: self.frame.show_page("Text to voice"))
         self.models_button.Bind(wx.EVT_BUTTON, lambda _e: self.frame.show_page("Download Models"))
 
-        self.sizer.Add(FocusableLabel(self, label="Status"), 0, wx.LEFT, 12)
         self.sizer.Add(self.status, 0, wx.ALL | wx.EXPAND, 12)
         self.sizer.AddStretchSpacer()
 
     def focus_first(self) -> None:
-        self.heading.SetFocus()
+        # The heading is not a Tab stop any more, so the first real control
+        # takes the focus when Home opens.
+        self.convert_button.SetFocus()
 
     def menu_items(self):
         return [
@@ -168,33 +173,35 @@ class TtsPage(Page):
         self.heading = heading(self, TTS_HEADING)
         self.sizer.Add(self.heading, 0, wx.ALL | wx.EXPAND, 12)
 
-        # One: Generate.  It comes first because it is what the page is for.
+        # The order is the order the work happens in: the text, what reads it,
+        # then the button that makes the audio.
+        self.text_label = caption(self, "Text to speak")
+        self.sizer.Add(self.text_label, 0, wx.LEFT, 12)
+        self.text = wx.TextCtrl(self, style=wx.TE_MULTILINE | wx.TE_RICH2, size=(-1, 260))
+        self.text.SetName("Text to speak. Multiline. Enter starts a new line. "
+                          "Ctrl+Enter generates audio.")
+        self.sizer.Add(self.text, 1, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 12)
+
+        # The voice, then the language it speaks.  Language sits next to the
+        # voice so changing what the text sounds like is not a trip into
+        # Settings and back.  Each label is the control's name, read with it.
+        self.voice = wx.ComboBox(self, style=wx.CB_READONLY,
+                                 choices=voices.voice_names())
+        self.voice.SetName("Voice")
+        self.sizer.Add(caption(self, "Voice"), 0, wx.LEFT, 12)
+        self.sizer.Add(self.voice, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 12)
+
+        self.language = wx.ComboBox(self, style=wx.CB_READONLY, choices=[])
+        self.language.SetName("Language")
+        self.sizer.Add(caption(self, "Language"), 0, wx.LEFT, 12)
+        self.sizer.Add(self.language, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 12)
+
         self.generate_button = labelled_button(
             self, "&Generate\tCtrl+Enter",
             "Generate. Generates audio from your text. Ctrl+Enter.")
         self.sizer.Add(self.generate_button, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 12)
 
-        # Two: the text itself.
-        self.text = wx.TextCtrl(self, style=wx.TE_MULTILINE | wx.TE_RICH2, size=(-1, 260))
-        self.text.SetName("Text to speak. Multiline. Enter starts a new line. "
-                          "Ctrl+Enter generates audio.")
-        self.sizer.Add(self.text, 1, wx.LEFT | wx.RIGHT | wx.EXPAND, 12)
-
-        # Three and four: the voice, then the language it speaks.  Language sits
-        # next to the voice so changing what the text sounds like is not a trip
-        # into Settings and back.
-        self.voice = wx.ComboBox(self, style=wx.CB_READONLY,
-                                 choices=voices.voice_names())
-        self.voice.SetName("Voice")
-        self.sizer.Add(FocusableLabel(self, label="Voice"), 0, wx.LEFT | wx.TOP, 12)
-        self.sizer.Add(self.voice, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 12)
-
-        self.language = wx.ComboBox(self, style=wx.CB_READONLY, choices=[])
-        self.language.SetName("Language")
-        self.sizer.Add(FocusableLabel(self, label="Language"), 0, wx.LEFT, 12)
-        self.sizer.Add(self.language, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 12)
-
-        # Five: Play and Pause, one control, because they are one decision.
+        # Play and Pause, one control, because they are one decision.
         self.play_button = labelled_button(self, "&Play\tCtrl+P",
                                            "Play. Plays the generated audio. Ctrl+P.")
         self.play_button.Enable(False)
@@ -205,10 +212,7 @@ class TtsPage(Page):
         self.missing_row = wx.BoxSizer(wx.HORIZONTAL)
         self.sizer.Add(self.missing_row, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 12)
 
-        self.sizer.Add(FocusableLabel(self, label="Status"), 0, wx.LEFT, 12)
         self.sizer.Add(self.status, 0, wx.ALL | wx.EXPAND, 12)
-        self.back = self.back_button()
-        self.sizer.Add(self.back, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
 
         self.generate_button.Bind(wx.EVT_BUTTON, lambda _event: self.on_generate())
         self.play_button.Bind(wx.EVT_BUTTON, lambda _event: self.on_play())
@@ -295,8 +299,9 @@ class TtsPage(Page):
     def _on_text_key(self, event):
         code = event.GetKeyCode()
         if code == wx.WXK_ESCAPE:
-            # Out of the box, onto Back.  Nothing typed is ever lost.
-            self.back.SetFocus()
+            # Out of the box, onto the first control.  Nothing typed is ever
+            # lost, and Escape is still the way back to the home page.
+            self.generate_button.SetFocus()
             return
         if code in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and event.ControlDown():
             # Ctrl+Enter has to generate from inside the box too: a multiline
@@ -368,8 +373,6 @@ class TtsPage(Page):
         try:
             self._missing_label.MoveAfterInTabOrder(self.play_button)
             self._missing_button.MoveAfterInTabOrder(self._missing_label)
-            self.status.MoveAfterInTabOrder(self._missing_button)
-            self.back.MoveAfterInTabOrder(self.status)
         except Exception:
             pass
 
@@ -446,7 +449,7 @@ class TtsPage(Page):
         if held:
             message = "%s %s" % (message, held)
         self.generate_button.Enable(True)
-        self.say(message, focus_status=True)
+        self.say(message)
         self.generate_button.SetFocus()
 
     def _done(self, result):
@@ -478,10 +481,10 @@ class TtsPage(Page):
     # ----------------------------------------------------------------- play
     def _set_play_label(self, word: str) -> None:
         if word == "Pause":
-            self.play_button.SetLabel(escape_label("&Pause\tCtrl+P"))
+            self.play_button.SetLabel(button_caption("&Pause\tCtrl+P"))
             self.play_button.SetName("Pause. Pauses the audio. Ctrl+P.")
         else:
-            self.play_button.SetLabel(escape_label("&Play\tCtrl+P"))
+            self.play_button.SetLabel(button_caption("&Play\tCtrl+P"))
             self.play_button.SetName("Play. Plays the generated audio. Ctrl+P.")
 
     def on_play(self, _event=None):
@@ -499,26 +502,41 @@ class TtsPage(Page):
             self._set_play_label("Pause")
             self.say("Playing.")
         else:
-            # Replay from the beginning: the pieces are still on disk.
-            if self._temp_dir is not None:
-                pieces = sorted(self._temp_dir.glob("piece-*.wav"))
-                if pieces:
-                    for path in pieces:
-                        player.add(path)
-                    player.finish_run()
-                    self._set_play_label("Pause")
-                    self.say("Playing.")
-                    return
-            self.say("Press Generate first, then Play.")
+            # Replay the file that was written, not the pieces it was built
+            # from: one file, one load, and it is the file the user was told
+            # about.  The pieces live in a temporary folder that can be gone.
+            if self.audio_path is not None and Path(self.audio_path).exists():
+                player.stop()
+                player.add(self.audio_path)
+                player.finish_run()
+                self._set_play_label("Pause")
+                self.say("Playing.")
+                wx.CallLater(900, self._report_if_silent)
+                return
+            self.say("There is no audio file to play. Press Generate first.")
             self.generate_button.SetFocus()
+
+    def _report_if_silent(self) -> None:
+        """Say why nothing is playing, instead of doing nothing at all."""
+        player = self.frame.player
+        if player.playing or player.paused:
+            return
+        self._set_play_label("Play")
+        where = self.audio_path
+        if player.failed():
+            self.say("This computer cannot play audio here. The audio is saved at "
+                     "%s, and your own player can open it." % where)
+        else:
+            self.say("Nothing is playing. The audio is saved at %s, and your own "
+                     "player can open it." % where)
 
     def player_state(self, state: str) -> None:
         """The player telling the page what it is doing."""
         if state == "idle" and self.audio_path is not None:
             self._set_play_label("Play")
         elif state == "cannot play":
-            self.say("This computer cannot play audio here. The file is still saved "
-                     "when you press Generate again.", focus_status=True)
+            self.say("This computer cannot play audio here. The audio is saved at %s, "
+                     "and your own player can open it." % self.audio_path)
 
     # ----------------------------------------------------------------- save
     def on_save(self, _event=None):
@@ -568,7 +586,7 @@ class TtsPage(Page):
         self.generate_button.SetFocus()
 
     def _save_failed(self, message: str) -> None:
-        self.say(message, focus_status=True)
+        self.say(message)
         self.generate_button.SetFocus()
 
     def _suggested_name(self) -> str:
