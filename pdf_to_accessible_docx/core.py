@@ -78,9 +78,8 @@ class ConvertResult:
         # guessed.  A PDF with a text layer and no headings at all used to be
         # told it had no text layer, which was both self-contradictory and false.
         if (r.get("headings") or {}) and not r.get("heading_levels_inferred", True):
-            text += (" Heading levels could not be read from this PDF (there were no "
-                     "font sizes to compare the headings with), so every heading is "
-                     "level 1.")
+            text += (" Heading levels could not be read from this PDF: its headings "
+                     "do not stand in a hierarchy, so every heading is level 1.")
         dropped = r.get("furniture_dropped") or 0
         if dropped:
             text += (" %d page header or footer block%s left out; turn on Keep page "

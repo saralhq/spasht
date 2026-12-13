@@ -330,7 +330,7 @@ def test_the_result_says_when_heading_levels_were_a_guess():
                                    "language": "hi-IN"})
     said = result.summary()
     assert "every heading is level 1" in said, said
-    assert "no font sizes to compare" in said, said
+    assert "do not stand in a hierarchy" in said, said
     assert "text layer" not in said, said
 
 
