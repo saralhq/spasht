@@ -389,6 +389,26 @@ def _heading_levels(pages, pdf_path, dpi, verbose):
         if verbose:
             print("  heading p%d size=%s level=%d from %s :: %s"
                   % (pno + 1, size, lv, source, clean_inline(text)[:60]))
+
+    if levels:
+        counts = collections.Counter(levels.values())
+        common, count = counts.most_common(1)[0]
+        if len(counts) > 1 and count >= 0.8 * len(levels):
+            # Nearly every heading measured the same size, and only a handful
+            # measured differently.  That is not a hierarchy: it is one size of
+            # heading and a few outliers, and using it puts a whole book at
+            # "heading level 3" with nothing above it.  Flat headings are
+            # honest and navigable; an outline that starts at level 3 is not.
+            levels = {key: 1 for key in levels}
+            return levels, body_size_guess, merged, title_key, False, "one size of heading"
+    if levels and 1 not in set(levels.values()):
+        # An outline with nothing at level 1 is not a hierarchy.  A screen
+        # reader's heading list would open at level 3 with nothing above it, and
+        # the reader would hear "heading level 3" for a chapter title.  The
+        # measurement gave sizes, not structure, so the headings stay flat
+        # rather than implying a shape the document does not have.
+        levels = {key: 1 for key in levels}
+        return levels, body_size_guess, merged, title_key, False, "no level 1 in the outline"
     return levels, body_size_guess, merged, title_key, bool(chosen), source
 
 
