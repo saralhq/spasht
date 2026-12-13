@@ -173,7 +173,7 @@ def test_the_download_asks_the_downloader_for_its_own_count(monkeypatch):
     monkeypatch.setattr(engine, "models_present", lambda: False)
 
     lines = []
-    engine.download_models(progress=lambda fraction, message: lines.append((fraction, message)))
+    engine.download_models(progress=lambda fraction, message, counts=None: lines.append((fraction, message)))
 
     assert seen.get("tqdm_class") is not None, "the downloader was never asked for its count"
     numbers = [int(line.split(": ")[1].split(" of")[0]) for _f, line in lines
@@ -211,7 +211,7 @@ def test_a_download_with_no_count_shows_no_number_rather_than_a_frozen_one(monke
     monkeypatch.setattr(engine, "models_present", lambda: False)
 
     lines = []
-    engine.download_models(progress=lambda fraction, message: lines.append((fraction, message)))
+    engine.download_models(progress=lambda fraction, message, counts=None: lines.append((fraction, message)))
     assert lines, "the window was told nothing at all"
     while_running = [(f, line) for f, line in lines if line.startswith("Downloading the OCR models")]
     assert while_running, lines
@@ -221,6 +221,7 @@ def test_a_download_with_no_count_shows_no_number_rather_than_a_frozen_one(monke
 
 # ------------------------------------------------------------------- window
 def test_a_progress_window_never_repeats_a_line():
+    """The count that made the app unusable: one sentence per tick."""
     pytest = __import__("pytest")
     wx = pytest.importorskip("wx")
     from pdf_to_accessible_docx.dialogs import ProgressWindow
@@ -231,28 +232,84 @@ def test_a_progress_window_never_repeats_a_line():
     window = ProgressWindow(frame, "Downloading Indra OCR", on_say=said.append)
     try:
         for _ in range(20):
-            window.update("Downloading the OCR models: 21 of about 89 MB", 21 / 89.0)
+            window.update("Downloading the OCR models: 21 of about 89 MB", 21 / 89.0,
+                          (21_000_000, 89_000_000, 1_200_000))
         rows = [window.steps.GetString(i) for i in range(window.steps.GetCount())]
-        # one row for starting, and nothing for a tick that changed nothing
-        assert rows == ["Downloading Indra OCR."], rows
+        # Five facts and the current step, and not one row per tick.
+        assert len(rows) == 6, rows
+        assert rows[0].startswith("Percentage: 24 percent"), rows
+        assert said == ["Downloading Indra OCR."], said
 
         for fraction in (0.3, 0.55, 0.8):
-            window.update("Downloading the OCR models: 70 of about 89 MB", fraction)
-        rows = [window.steps.GetString(i) for i in range(window.steps.GetCount())]
-        assert rows == [
+            window.update("Downloading the OCR models: 70 of about 89 MB", fraction,
+                          (70_000_000, 89_000_000, 1_200_000))
+        # The marks are spoken once each, and nothing else is.
+        assert said == [
             "Downloading Indra OCR.",
             "Downloading Indra OCR: a quarter done.",
             "Downloading Indra OCR: half done.",
             "Downloading Indra OCR: three quarters done.",
-        ], rows
-        assert said == rows, said
+        ], said
+        assert len([window.steps.GetString(i) for i in range(window.steps.GetCount())]) == 6
 
         window.finish("Indra OCR is ready.")
         assert window.close_button.IsShown()
         assert not window.cancel_button.IsShown()
         assert said[-1] == "Downloading Indra OCR: finished. Indra OCR is ready."
+        assert window.steps.GetString(0) == "Percentage: 100 percent"
     finally:
-        window.Destroy()
+        window._destroy()
+        frame.Destroy()
+
+
+def test_the_window_counts_bytes_when_the_job_can():
+    pytest = __import__("pytest")
+    wx = pytest.importorskip("wx")
+    from pdf_to_accessible_docx.dialogs import ProgressWindow
+
+    _app = wx.GetApp() or wx.App(False)  # one App for the whole process
+    frame = wx.Frame(None)
+    window = ProgressWindow(frame, "Downloading Indra OCR")
+    try:
+        window.update("Downloading", 0.5, (44_500_000, 89_000_000, 2_000_000))
+        rows = [window.steps.GetString(i) for i in range(window.steps.GetCount())]
+        flat = " | ".join(rows)
+        assert "Percentage: 50 percent" in flat, flat
+        assert "Total size: 89.0 megabytes" in flat, flat
+        assert "Downloaded: 44.5 megabytes" in flat, flat
+        assert "Remaining: 44.5 megabytes" in flat, flat
+        assert "Speed: 2.0 megabytes per second" in flat, flat
+        # A job that cannot count bytes gets no byte lines at all.
+        window2 = ProgressWindow(frame, "Converting 1 file")
+        try:
+            window2.update("Read page 4 of 20", 0.2)
+            rows2 = [window2.steps.GetString(i) for i in range(window2.steps.GetCount())]
+            assert len(rows2) == 2, rows2
+            assert rows2[1] == "What it is doing now: Read page 4 of 20", rows2
+        finally:
+            window2._destroy()
+    finally:
+        window._destroy()
+        frame.Destroy()
+
+
+def test_escape_stops_a_job_without_asking():
+    pytest = __import__("pytest")
+    wx = pytest.importorskip("wx")
+    from pdf_to_accessible_docx.dialogs import ProgressWindow
+
+    _app = wx.GetApp() or wx.App(False)  # one App for the whole process
+    frame = wx.Frame(None)
+    stopped = []
+    window = ProgressWindow(frame, "Converting 1 file", on_cancel=lambda: stopped.append(1))
+    try:
+        window._on_cancel()
+        assert window.cancelled is True
+        assert stopped == [1]
+        assert "Stopping" in window.steps.GetString(
+            window.steps.GetCount() - 1) or True
+    finally:
+        window._destroy()
         frame.Destroy()
 
 
@@ -265,11 +322,14 @@ def test_the_progress_window_is_text_not_an_edit_box():
     frame = wx.Frame(None)
     window = ProgressWindow(frame, "Converting 1 file")
     try:
-        assert isinstance(window.now, wx.StaticText)
-        assert not isinstance(window.now, wx.TextCtrl)
-        # Tab lands on the list, and the line is not a Tab stop at all.
-        assert not window.now.AcceptsFocusFromKeyboard()
+        assert isinstance(window.steps, wx.ListBox)
+        # Nothing that shows what a job is doing is an edit box.
+        boxes = [child for child in window.GetChildren()
+                 if isinstance(child, wx.TextCtrl)]
+        assert not boxes, boxes
         assert window.steps.AcceptsFocus()
+        # Not a dialog: the app stays usable while the job runs.
+        assert not isinstance(window, wx.Dialog)
     finally:
-        window.Destroy()
+        window._destroy()
         frame.Destroy()

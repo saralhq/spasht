@@ -63,7 +63,7 @@ def test_every_control_on_every_page_has_a_name_and_a_description(monkeypatch):
             frame.show_page(name)
             _check(page, name, defects)
     finally:
-        frame.Destroy()
+        frame.shutdown()
     assert not defects, "\n".join(defects)
 
 
@@ -89,6 +89,7 @@ def test_every_control_in_every_window_has_a_name_and_a_description(monkeypatch)
         for _where, window in windows:
             window.Destroy()
         frame.Destroy()
+        wx.Yield()
     assert not defects, "\n".join(defects)
 
 
@@ -113,7 +114,7 @@ def test_ok_after_a_download_leaves_focus_on_that_models_row(monkeypatch):
         assert wx.Window.FindFocus() is page.rows
         assert page.rows.GetSelection() == 0
     finally:
-        frame.Destroy()
+        frame.shutdown()
 
 
 def test_the_text_to_voice_page_goes_text_then_voice_then_language_then_generate(monkeypatch):
@@ -138,7 +139,7 @@ def test_the_text_to_voice_page_goes_text_then_voice_then_language_then_generate
         # A label for a control is read with it, and is not a stop of its own.
         assert not page.text_label.AcceptsFocusFromKeyboard()
     finally:
-        frame.Destroy()
+        frame.shutdown()
 
 
 def test_a_dropdown_is_announced_once_with_its_name(monkeypatch):
@@ -164,7 +165,7 @@ def test_a_dropdown_is_announced_once_with_its_name(monkeypatch):
         assert names.count("Voice") == 0, names
         assert names.count("Language") == 0, names
     finally:
-        frame.Destroy()
+        frame.shutdown()
 
 
 def test_no_page_has_a_back_button(monkeypatch):
@@ -192,7 +193,43 @@ def test_no_page_has_a_back_button(monkeypatch):
                         or "back" in (control.GetLabel() or "").strip().lower()):
                     found.append("%s: %r" % (name, control.GetLabel()))
     finally:
-        frame.Destroy()
+        frame.shutdown()
     assert not found, found
     assert "Escape" in shortcuts.as_text()
     assert "go back to the home page" in shortcuts.as_text().lower()
+
+
+def test_a_page_heading_is_text_and_never_a_tab_stop(monkeypatch):
+    """Tabbing back to the top must not read the whole page description again."""
+    data = tempfile.mkdtemp(prefix="spasht-heading-")
+    monkeypatch.setenv("APPDATA", data)
+    os.makedirs(os.path.join(data, "Spasht"), exist_ok=True)
+    with open(os.path.join(data, "Spasht", "settings.json"), "w", encoding="utf-8") as handle:
+        handle.write('{"check_updates": false, "speak_status": true}')
+
+    from pdf_to_accessible_docx import gui
+    from pdf_to_accessible_docx.gui import MainFrame
+
+    _app = wx.GetApp() or wx.App(False)  # one App for the whole process
+    frame = MainFrame()
+    said = []
+    monkeypatch.setattr(gui, "screen_reader_running", lambda: True)
+    monkeypatch.setattr(gui.speech, "nvda_say", lambda text: said.append(text) or True)
+    try:
+        for name, page in frame.pages.items():
+            assert isinstance(page.heading, wx.StaticText), name
+            assert not page.heading.AcceptsFocusFromKeyboard(), name
+            assert not page.heading.AcceptsFocus(), name
+        said.clear()
+        frame.show_page("Text to voice")
+        assert len(said) == 1, said
+        assert said[0].startswith("Text to voice."), said
+        said.clear()
+        for control in (frame.pages["Text to voice"].text,
+                        frame.pages["Text to voice"].voice,
+                        frame.pages["Text to voice"].generate_button):
+            control.SetFocus()
+            wx.Yield()
+        assert said == [], said
+    finally:
+        frame.shutdown()

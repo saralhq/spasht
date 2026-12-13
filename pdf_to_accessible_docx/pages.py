@@ -47,6 +47,13 @@ class Page(wx.Panel):
         self.build()
         describe_controls(self)
 
+    def opening_words(self) -> str:
+        """What this page says about itself when it opens, and only then."""
+        heading = getattr(self, "heading", None)
+        if heading is None:
+            return ""
+        return getattr(heading, "description", "") or heading.GetHelpText() or ""
+
     # -- to be filled in by each page --------------------------------------
     def build(self) -> None:
         raise NotImplementedError
@@ -128,7 +135,9 @@ class HomePage(Page):
         self.sizer.AddStretchSpacer()
 
     def focus_first(self) -> None:
-        self.heading.SetFocus()
+        # The heading is not a Tab stop any more, so the first real control
+        # takes the focus when Home opens.
+        self.convert_button.SetFocus()
 
     def menu_items(self):
         return [
@@ -290,9 +299,9 @@ class TtsPage(Page):
     def _on_text_key(self, event):
         code = event.GetKeyCode()
         if code == wx.WXK_ESCAPE:
-            # Out of the box, onto the page's own heading.  Nothing typed is
-            # ever lost, and Escape is still the way back to the home page.
-            self.heading.SetFocus()
+            # Out of the box, onto the first control.  Nothing typed is ever
+            # lost, and Escape is still the way back to the home page.
+            self.generate_button.SetFocus()
             return
         if code in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER) and event.ControlDown():
             # Ctrl+Enter has to generate from inside the box too: a multiline
@@ -493,26 +502,41 @@ class TtsPage(Page):
             self._set_play_label("Pause")
             self.say("Playing.")
         else:
-            # Replay from the beginning: the pieces are still on disk.
-            if self._temp_dir is not None:
-                pieces = sorted(self._temp_dir.glob("piece-*.wav"))
-                if pieces:
-                    for path in pieces:
-                        player.add(path)
-                    player.finish_run()
-                    self._set_play_label("Pause")
-                    self.say("Playing.")
-                    return
-            self.say("Press Generate first, then Play.")
+            # Replay the file that was written, not the pieces it was built
+            # from: one file, one load, and it is the file the user was told
+            # about.  The pieces live in a temporary folder that can be gone.
+            if self.audio_path is not None and Path(self.audio_path).exists():
+                player.stop()
+                player.add(self.audio_path)
+                player.finish_run()
+                self._set_play_label("Pause")
+                self.say("Playing.")
+                wx.CallLater(900, self._report_if_silent)
+                return
+            self.say("There is no audio file to play. Press Generate first.")
             self.generate_button.SetFocus()
+
+    def _report_if_silent(self) -> None:
+        """Say why nothing is playing, instead of doing nothing at all."""
+        player = self.frame.player
+        if player.playing or player.paused:
+            return
+        self._set_play_label("Play")
+        where = self.audio_path
+        if player.failed():
+            self.say("This computer cannot play audio here. The audio is saved at "
+                     "%s, and your own player can open it." % where)
+        else:
+            self.say("Nothing is playing. The audio is saved at %s, and your own "
+                     "player can open it." % where)
 
     def player_state(self, state: str) -> None:
         """The player telling the page what it is doing."""
         if state == "idle" and self.audio_path is not None:
             self._set_play_label("Play")
         elif state == "cannot play":
-            self.say("This computer cannot play audio here. The file is still saved "
-                     "when you press Generate again.")
+            self.say("This computer cannot play audio here. The audio is saved at %s, "
+                     "and your own player can open it." % self.audio_path)
 
     # ----------------------------------------------------------------- save
     def on_save(self, _event=None):

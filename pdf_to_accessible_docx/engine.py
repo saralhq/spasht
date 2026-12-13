@@ -226,15 +226,102 @@ def _download_with_progress(meter) -> Path:
         return Path(snapshot_download(HF_REPO, **kwargs))
 
 
-def _download_line(meter):
-    """(fraction or None, the one line the window shows) from the meter."""
+class _Rate:
+    """Bytes a second, from the meter, for the window's speed line."""
+
+    def __init__(self):
+        self._last = None
+        self._last_time = None
+
+    def update(self, done):
+        now = time.time()
+        speed = None
+        if self._last is not None and self._last_time is not None and now > self._last_time:
+            speed = max(0.0, (done - self._last) / (now - self._last_time))
+        self._last, self._last_time = done, now
+        return speed
+
+
+def _download_line(meter, title, rate=None):
+    """(fraction or None, the line, the numbers) from the meter."""
     done, expected = meter.snapshot()
+    speed = rate.update(done) if rate is not None else None
     if not expected:
-        return None, "Downloading the OCR models."
+        return None, "Downloading %s." % title, None
     expected = max(expected, MODEL_MB_APPROX * 1000000)
     fraction = min(0.99, done / float(expected)) if done else 0.0
-    return fraction, "Downloading the OCR models: %d of about %d MB" % (
-        round(done / 1e6), round(expected / 1e6))
+    return (fraction,
+            "Downloading %s: %d of about %d MB" % (title, round(done / 1e6),
+                                                   round(expected / 1e6)),
+            (done, expected, speed))
+
+
+CANCELLING = ("Cancelling. The download stops when the file it is saving finishes, "
+              "and this window stays until it does.")
+
+
+def _run_fetch(work, meter, progress, cancel, title):
+    """Run one fetch in a thread, reporting the downloader's own bytes.
+
+    progress(fraction_or_None, message, counts_or_None) is called about twice a
+    second, with (bytes downloaded, bytes expected, bytes per second) whenever
+    the downloader can count them.
+    """
+    thread = threading.Thread(target=work, daemon=True)
+    thread.start()
+    rate = _Rate()
+    cancelled = False
+    while thread.is_alive():
+        if cancel and cancel() and not cancelled:
+            # The transfer runs in a thread that cannot be interrupted, so this
+            # waits for it instead of returning while megabytes are still
+            # arriving: cancelling used to leave the download running while the
+            # window said it had stopped.
+            cancelled = True
+            if progress:
+                progress(None, CANCELLING, None)
+        if progress and not cancelled:
+            fraction, sentence, counts = _download_line(meter, title, rate)
+            progress(fraction, sentence, counts)
+        time.sleep(0.5)
+    thread.join()
+    return cancelled
+
+
+def fetch_files(repo, revision, local_dir, allow_patterns, title,
+                progress=None, cancel=None) -> Path:
+    """Fetch one model's files into local_dir, counting the bytes as they land.
+
+    The file list and the pinned revision stay the model package's own, so
+    nothing here can disagree with the files its loader later looks for.  What
+    changes is who does the fetching: the downloader is handed a progress class
+    of ours, which is the only way to hear a byte count from it, and the window
+    gets a real number instead of a guess.
+    """
+    from huggingface_hub import snapshot_download
+
+    target = Path(local_dir)
+    meter = DownloadMeter()
+    failure = []
+
+    def work():
+        try:
+            kwargs = dict(revision=revision, local_dir=str(target),
+                          allow_patterns=list(allow_patterns))
+            try:
+                snapshot_download(repo, tqdm_class=meter.bar_class(), **kwargs)
+            except TypeError:
+                # An older huggingface_hub takes no progress class.  The
+                # download still works, and the window says it has no number to
+                # show rather than showing one that never moves.
+                snapshot_download(repo, **kwargs)
+        except Exception as exc:  # noqa: BLE001  (network, disk, access)
+            failure.append(exc)
+
+    _run_fetch(work, meter, progress, cancel, title)
+    if failure:
+        raise failure[0]
+    return target
 
 
 def download_models(progress=None, cancel=None) -> Path:
@@ -260,25 +347,8 @@ def download_models(progress=None, cancel=None) -> Path:
         except Exception as exc:  # noqa: BLE001  (network, disk, access)
             error.append(exc)
 
-    thread = threading.Thread(target=work, daemon=True)
-    thread.start()
     started = time.time()
-    cancelled = False
-    while thread.is_alive():
-        if cancel and cancel() and not cancelled:
-            # The transfer runs in a thread that cannot be interrupted, so this
-            # waits for it instead of returning while megabytes are still
-            # arriving: cancelling used to leave the download running while the
-            # window said it had stopped.
-            cancelled = True
-            if progress:
-                progress(None, "Cancelling. The download stops when the file it is "
-                               "saving finishes, and this window stays until it does.")
-        if progress and not cancelled:
-            fraction, sentence = _download_line(meter)
-            progress(fraction, sentence)
-        time.sleep(0.5)
-    thread.join()
+    cancelled = _run_fetch(work, meter, progress, cancel, "the OCR models")
 
     if cancelled:
         # The transfer is not interruptible, so cancelling waits for it: by the

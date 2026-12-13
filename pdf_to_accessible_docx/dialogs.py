@@ -13,6 +13,9 @@ an edit box: the line is text, and only the list and the buttons take Tab.
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
+
 import wx
 
 from .progress import ProgressSpeech
@@ -20,27 +23,35 @@ from .shortcuts import button_caption, button_name
 from .widgets import FocusableLabel, big, describe_controls, escape_label
 
 
-class ProgressWindow(wx.Dialog):
-    """What a running job shows: the line it is on, real changes, and Cancel.
+class ProgressWindow(wx.Frame):
+    """A running job's own window: five lines, a gauge, and Stop.
 
-    Read from the top: the job's name, the line the job is on now, the list of
-    what has really changed, a progress bar, then Cancel.  Focus opens on the
-    list, so the newest change can be read again at once and Escape cancels
-    from anywhere.
+    Not a dialog.  The app stays usable while a job runs, the window can be
+    left where it is, and closing it is the user's decision.  Read from the
+    top: the job's name, then one line per fact, a gauge, then Stop.  The lines
+    are a list, so the arrow keys read any of them again; the window never
+    moves the selection while a job runs, so nothing is announced over the
+    work, and the only speech is the milestones in progress.py.
     """
 
-    def __init__(self, parent, title, cancel_label="Cancel", on_cancel=None,
-                 allow_close=True, on_say=None):
-        super().__init__(parent, title=title, size=(680, 480),
-                         style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+    LINES = ("percentage", "total", "downloaded", "remaining", "speed", "step")
+
+    def __init__(self, parent, title, cancel_label="Stop", on_cancel=None,
+                 on_say=None, allow_close=True):
+        super().__init__(parent, title=title, size=(680, 460),
+                         style=wx.DEFAULT_FRAME_STYLE)
         self.cancelled = False
         self.finished = False
+        self._gone = False
         self._cancel_hook = on_cancel
-        self._allow_close = allow_close
         self._on_say = on_say
+        self._allow_close = allow_close
         self._speech = ProgressSpeech(title)
-        self._line = ""
-        self._last_row = ""
+        self._percent = 0
+        self._values = {"total": None, "downloaded": None, "remaining": None,
+                        "speed": None, "step": "Starting"}
+        self._order = ()
+        self._rows = {}
 
         panel = wx.Panel(self)
         sizer = wx.BoxSizer(wx.VERTICAL)
@@ -50,126 +61,145 @@ class ProgressWindow(wx.Dialog):
         self.heading.SetFont(big(self.heading, 13).GetFont())
         sizer.Add(self.heading, 0, wx.ALL | wx.EXPAND, 10)
 
-        # The line the job is on now.  Text, not a box: a read-only edit box
-        # announces itself as "edit, read only, multi line" and costs a Tab stop
-        # for a line nobody has to type in.
-        self.now = wx.StaticText(panel, label="", style=wx.ST_NO_AUTORESIZE)
-        self.now.SetName("What this job is doing now")
-        self.now.SetMinSize((-1, 46))
-        sizer.Add(self.now, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 10)
-
         self.steps = wx.ListBox(panel, style=wx.LB_SINGLE | wx.LB_NEEDED_SB)
-        self.steps.SetName("What has changed so far, newest at the bottom")
-        self.steps.SetHelpText("One line for each real change. The arrow keys read "
-                               "them again; the newest is last.")
+        self.steps.SetName("Progress, one line per fact")
+        self.steps.SetHelpText("Arrow up and down read the lines again. The window "
+                               "keeps them up to date as the job goes on.")
         sizer.Add(self.steps, 1, wx.LEFT | wx.RIGHT | wx.EXPAND, 10)
 
         self.gauge = wx.Gauge(panel, range=100)
         self.gauge.SetName("Progress bar")
-        self.gauge.SetHelpText("How much of the job is done, the same as the newest line.")
+        self.gauge.SetHelpText("How much of the job is done, the same as the percentage.")
         sizer.Add(self.gauge, 0, wx.ALL | wx.EXPAND, 10)
 
         row = wx.BoxSizer(wx.HORIZONTAL)
         row.AddStretchSpacer()
         self.cancel_button = big(wx.Button(
-            panel, id=wx.ID_CANCEL, label=button_caption(cancel_label + "\tEscape")))
+            panel, label=button_caption(cancel_label + "\tEscape")))
         self.cancel_button.SetName(cancel_label + "  Escape")
         self.cancel_button.SetHelpText("Stop this job. Escape.")
-        self.close_button = big(wx.Button(panel, id=wx.ID_CLOSE, label="Close"))
+        self.close_button = big(wx.Button(panel, label="Close"))
         self.close_button.SetName("Close")
-        self.close_button.SetHelpText("Close this window. Escape.")
+        self.close_button.SetHelpText("Close this window.")
         self.close_button.Hide()
         row.Add(self.cancel_button, 0, wx.RIGHT, 8)
         row.Add(self.close_button, 0)
         sizer.Add(row, 0, wx.ALL | wx.EXPAND, 10)
 
         panel.SetSizer(sizer)
-        self.Bind(wx.EVT_BUTTON, self._on_cancel, self.cancel_button)
-        self.Bind(wx.EVT_BUTTON, lambda _event: self.EndModal(wx.ID_OK),
-                  self.close_button)
-        self.Bind(wx.EVT_CLOSE, self._on_cancel)
+        self.cancel_button.Bind(wx.EVT_BUTTON, self._on_cancel)
+        self.close_button.Bind(wx.EVT_BUTTON, lambda _event: self._destroy())
+        self.Bind(wx.EVT_CLOSE, self._on_close_request)
         self.Bind(wx.EVT_CHAR_HOOK, self._on_key)
         describe_controls(self)
+        self._ensure_rows(with_bytes=False)
         self.steps.SetFocus()
         self.start()
 
     # ----------------------------------------------------------------- words
     def start(self) -> None:
-        """Say the job has started, once, and keep the line in the list."""
-        sentence = self._speech.start()
-        if sentence:
-            self._add_row(sentence)
-        self._say(sentence)
+        """Say the job has started, once."""
+        self._say(self._speech.start())
 
-    def update(self, text=None, fraction=None) -> None:
-        """The line the job is on now, and the marks it has passed.
+    def update(self, text=None, fraction=None, counts=None) -> None:
+        """The current line, the numbers, and any milestone just passed.
 
-        Called as often as the job likes: the line is replaced, never appended,
-        and nothing is said unless a mark was really reached.
+        counts is (downloaded bytes, total bytes, bytes per second) when the
+        job can count bytes, and None when it cannot; the byte lines only exist
+        for a job that has them.
         """
+        if self._gone:
+            return
         if text:
-            self._set_line(text)
+            self._values["step"] = text
         if fraction is not None and not self.cancelled:
-            self.gauge.SetValue(max(0, min(100, int(round(fraction * 100)))))
+            self._percent = max(0, min(100, int(round(fraction * 100))))
+            self.gauge.SetValue(self._percent)
+        if counts:
+            downloaded, total, speed = counts
+            self._values["downloaded"] = downloaded
+            self._values["total"] = total
+            if downloaded is not None and total:
+                self._values["remaining"] = max(0, total - downloaded)
+            self._values["speed"] = speed
+        self._ensure_rows(with_bytes=bool(counts))
+        self._render()
         sentence = self._speech.tick(fraction)
-        if sentence:
-            self._add_row(sentence)
         self._say(sentence)
 
-    def step(self, text, fraction=None) -> None:
-        """A change worth keeping: one row in the list, and the line."""
-        if not text:
-            return
-        self._add_row(text)
-        self.update(text, fraction)
+    def step(self, text, fraction=None, counts=None) -> None:
+        """A change worth keeping: the line, the numbers, and the milestones."""
+        self.update(text, fraction, counts)
 
     def finish(self, message=None, close=False) -> None:
         """The work is over: the last line, the outcome, and Close.
 
-        close=True is for an automated run, where there is nobody to press
-        Close: the window has to end itself or the run hangs on it.
+        close=True is for a run nobody is watching, which has to put its own
+        window away.
         """
+        if self._gone:
+            return
         self.finished = True
         if message:
-            self._set_line(message)
-            self._add_row(message)
+            self._values["step"] = message
+        self._percent = 100
         self.gauge.SetValue(100)
+        self._render()
         self._say(self._speech.done(message))
         self._end_buttons()
         if close:
-            self.EndModal(wx.ID_OK)
+            self._destroy()
 
     def fail(self, message=None, close=False) -> None:
         """The job stopped without a result: say so, and leave the reason up."""
+        if self._gone:
+            return
         self.finished = True
         if message:
-            self._set_line(message)
-            self._add_row(message)
+            self._values["step"] = message
+        self._render()
         self._say(self._speech.failed(message))
         self._end_buttons()
         if close:
-            self.EndModal(wx.ID_OK)
+            self._destroy()
 
-    # ----------------------------------------------------------------- pieces
-    def _set_line(self, text) -> None:
-        if not text or text == self._line:
+    # ----------------------------------------------------------------- rows
+    def _ensure_rows(self, with_bytes: bool) -> None:
+        order = ["percentage"]
+        if with_bytes:
+            order += ["total", "downloaded", "remaining", "speed"]
+        order += ["step"]
+        if tuple(order) == self._order:
             return
-        self._line = text
-        self.now.SetLabel(escape_label(text))
-        self.now.Wrap(max(400, self.GetClientSize().width - 60))
-        self.Layout()
+        self._order = tuple(order)
+        self.steps.Clear()
+        self._rows = {}
+        for key in order:
+            self.steps.Append(self._text(key))
+            self._rows[key] = self.steps.GetCount() - 1
+        self.steps.SetSelection(0)
 
-    def _add_row(self, text) -> None:
-        """One row, and never the same row twice in a row."""
-        if not text or text == self._last_row:
-            return
-        self._last_row = text
-        self.steps.Append(text)
-        self.steps.SetSelection(self.steps.GetCount() - 1)
+    def _text(self, key) -> str:
+        if key == "percentage":
+            return "Percentage: %d percent" % self._percent
+        if key == "step":
+            return "What it is doing now: %s" % (self._values["step"] or "Starting")
+        value = self._values.get(key)
+        if key == "speed":
+            return "Speed: %s" % (megabytes(value) + " per second" if value else "not known yet")
+        label = {"total": "Total size", "downloaded": "Downloaded",
+                 "remaining": "Remaining"}[key]
+        return "%s: %s" % (label, megabytes(value) if value is not None else "not known yet")
 
+    def _render(self) -> None:
+        for key, index in self._rows.items():
+            text = self._text(key)
+            if self.steps.GetString(index) != text:
+                self.steps.SetString(index, text)
+
+    # ----------------------------------------------------------------- words
     def _say(self, sentence) -> None:
-        """One sentence, through the app's speech rules, if there is one."""
-        if not sentence or self._on_say is None:
+        if not sentence or self._on_say is None or self._gone:
             return
         try:
             self._on_say(sentence)
@@ -182,15 +212,25 @@ class ProgressWindow(wx.Dialog):
         self.Layout()
         self.close_button.SetFocus()
 
+    def _destroy(self) -> None:
+        if self._gone:
+            return
+        self._gone = True
+        self.Destroy()
+
+    # ----------------------------------------------------------------- keys
     def _on_key(self, event):
         if event.GetKeyCode() == wx.WXK_ESCAPE:
             self._on_cancel()
         else:
             event.Skip()
 
-    def _on_cancel(self, _event=None):
+    def _on_cancel(self, _event=None) -> None:
+        """Stop the job, with no question: the key says what it does."""
+        if self._gone:
+            return
         if self.finished:
-            self.EndModal(wx.ID_OK)
+            self._destroy()
             return
         if self.cancelled:
             return
@@ -200,12 +240,114 @@ class ProgressWindow(wx.Dialog):
                 self._cancel_hook()
             except Exception:
                 pass
-        self._set_line("Stopping. This window stays until the work has stopped.")
-        # The work cannot always stop at once (a transfer finishes the file it
-        # is saving), so the button stops being an action and the list becomes
-        # the thing to read while the window waits.
+        self._values["step"] = "Stopping. This window stays until the work has stopped."
+        self._render()
         self.cancel_button.Disable()
         self.steps.SetFocus()
+
+    def _on_close_request(self, event=None) -> None:
+        """Closing the window while a job runs asks first: the work would stop."""
+        if self._gone:
+            return
+        if self.finished or self.cancelled:
+            self._destroy()
+            return
+        if not self._allow_close:
+            return
+        with wx.MessageDialog(
+                self, "This job is still running. Closing the window stops it.",
+                "Still running", wx.YES_NO | wx.ICON_QUESTION) as dialog:
+            dialog.SetYesNoLabels("Stop it and close", "Keep it running")
+            if dialog.ShowModal() != wx.YES:
+                return
+        self._on_cancel()
+        self._destroy()
+
+
+def megabytes(value) -> str:
+    """Bytes as something a person would say out loud."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return "not known yet"
+    if number >= 1_000_000_000:
+        return "%.1f gigabytes" % (number / 1e9)
+    if number >= 1_000_000:
+        return "%.1f megabytes" % (number / 1e6)
+    if number >= 1000:
+        return "%.0f kilobytes" % (number / 1000)
+    return "%.0f bytes" % number
+
+
+class CompletionDialog(wx.Dialog):
+    """What was made, and the three things worth doing with it.
+
+    One sentence, then Open the file, Open the folder, Close.  Close is the
+    default, so Enter finishes the job, and the buttons are only there when
+    there is something to open.
+    """
+
+    def __init__(self, parent, title, message, file_path=None, folder_path=None):
+        super().__init__(parent, title=title, size=(620, 240),
+                         style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        self.file_path = Path(file_path) if file_path else None
+        self.folder_path = Path(folder_path) if folder_path else None
+
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        self.heading = wx.StaticText(self, label=escape_label(title))
+        self.heading.SetName(title)
+        self.heading.SetFont(big(self.heading, 13).GetFont())
+        sizer.Add(self.heading, 0, wx.ALL | wx.EXPAND, 10)
+
+        self.message = wx.StaticText(self, label=escape_label(message))
+        self.message.SetName(message)
+        self.message.Wrap(560)
+        sizer.Add(self.message, 1, wx.LEFT | wx.RIGHT | wx.EXPAND, 10)
+
+        row = wx.BoxSizer(wx.HORIZONTAL)
+        self.file_button = big(wx.Button(self, label="Open the file"))
+        self.file_button.SetName("Open the file")
+        self.file_button.SetHelpText("Open the file that was just made.")
+        self.folder_button = big(wx.Button(self, label="Open the folder"))
+        self.folder_button.SetName("Open the folder")
+        self.folder_button.SetHelpText("Open the folder it was saved in.")
+        self.close_button = big(wx.Button(self, id=wx.ID_OK, label="Close"))
+        self.close_button.SetName("Close")
+        self.close_button.SetHelpText("Close this window. Enter.")
+        row.Add(self.file_button, 0, wx.RIGHT, 8)
+        row.Add(self.folder_button, 0, wx.RIGHT, 8)
+        row.Add(self.close_button, 0)
+        sizer.Add(row, 0, wx.ALL | wx.EXPAND, 10)
+
+        self.SetSizer(sizer)
+        if self.file_path is None:
+            self.file_button.Hide()
+        if self.folder_path is None:
+            self.folder_button.Hide()
+        self.file_button.Bind(wx.EVT_BUTTON, lambda _event: self._open(self.file_path))
+        self.folder_button.Bind(wx.EVT_BUTTON, lambda _event: self._open(self.folder_path))
+        self.close_button.Bind(wx.EVT_BUTTON, lambda _event: self.EndModal(wx.ID_OK))
+        self.Bind(wx.EVT_CHAR_HOOK, self._on_key)
+        self.close_button.SetDefault()
+        describe_controls(self)
+        self.close_button.SetFocus()
+
+    def _open(self, path) -> None:
+        if path is None:
+            return
+        try:
+            if os.name == "nt":
+                os.startfile(str(path))  # noqa: S606
+            else:
+                wx.LaunchDefaultApplication(str(path))
+        except Exception:
+            pass
+
+    def _on_key(self, event):
+        if event.GetKeyCode() == wx.WXK_ESCAPE:
+            self.EndModal(wx.ID_CANCEL)
+        else:
+            event.Skip()
 
 
 class AboutModelDialog(wx.Dialog):
