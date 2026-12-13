@@ -383,7 +383,11 @@ def test_settings_that_are_not_a_mapping_are_ignored():
         loaded = settings.load_settings()
     finally:
         paths.settings_path, paths.legacy_settings_path = original, original_legacy
-    assert loaded == {}, loaded
+    # 1.1 fills in every setting, so a broken file must still leave the app
+    # with a complete, valid set instead of an empty one.
+    from pdf_to_accessible_docx.settings import defaults
+
+    assert loaded == defaults(), loaded
 
 
 def test_settings_are_written_atomically():

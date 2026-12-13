@@ -35,7 +35,7 @@ _NOT_ALLOWED = re.compile("[^%s]" % "".join(
 
 
 def unwritable_chars(text):
-    """How many characters of this text cannot be part of a Hindi or English page."""
+    """How many characters of this text could not belong to any real page."""
     return len(_NOT_ALLOWED.findall((text or "").replace("\n", "").replace("\t", "")))
 
 
