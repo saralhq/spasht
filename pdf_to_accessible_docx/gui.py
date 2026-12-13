@@ -25,7 +25,7 @@ from pathlib import Path
 
 import wx
 
-from . import __version__, paths, reader, settings as settings_module, speech, tts, update, voices
+from . import __version__, paths, reader, settings as settings_module, tts, update
 from . import models as models_module
 from .dialogs import AudioSourceDialog, CompletionDialog, ProgressWindow
 from .pages import HomePage, TtsPage
@@ -60,25 +60,6 @@ ID_HOME_2 = wx.NewIdRef()
 ID_HOME_3 = wx.NewIdRef()
 
 
-def screen_reader_running() -> bool:
-    """True when Windows says a screen reader is running.
-
-    The app never speaks over a screen reader: two voices at once is worse than
-    silence.  On anything that is not Windows the answer is "assume yes", which
-    means the app keeps quiet.
-    """
-    if os.name != "nt":
-        return True
-    try:
-        import ctypes
-
-        value = ctypes.c_int(0)
-        ok = ctypes.windll.user32.SystemParametersInfoW(0x0046, 0, ctypes.byref(value), 0)
-        return bool(ok) and bool(value.value)
-    except Exception:
-        return True
-
-
 class MainFrame(wx.Frame):
     def __init__(self, automate=None, screenshot=None):
         super().__init__(None, title=APP_NAME, size=(1040, 820))
@@ -91,7 +72,6 @@ class MainFrame(wx.Frame):
         self._automate = automate or []
         self._screenshot = screenshot
         self.exit_code = 0
-        self._busy_speaking = False
         self._settings_opener = None
         self._update_running = False
         # Set the moment the window is on its way out.  A timer or a startup
@@ -155,9 +135,6 @@ class MainFrame(wx.Frame):
             page.reload()
         self.Layout()
         page.focus_first()
-        # The page says what it is once, here, and never again while the user
-        # tabs around it.
-        self._speak_status(page.opening_words())
 
     def refresh_menu(self) -> None:
         """Rebuild the menu bar for the current page's state."""
@@ -190,10 +167,9 @@ class MainFrame(wx.Frame):
     def say(self, message: str, speak: bool = True) -> None:
         """Write the one line that says what just happened.
 
-        The line is text, never a focus stop: a screen reader reads it as
-        status, and nobody tabbing through a page lands in it.  So nothing is
-        taken away from the user to show a message, and nothing has to be
-        given back afterwards.
+        The line is text, never a focus stop, and the app says nothing out
+        loud: the screen reader reads this when the user asks it to.  The
+        speak argument is kept because callers pass it; nothing is spoken.
         """
         if self._closing:
             return
@@ -202,67 +178,6 @@ class MainFrame(wx.Frame):
         if self.current_page is not None:
             self.current_page.status.set_text(message)
         self.Layout()
-        self._speak_status(message, speak=speak)
-
-    def speak_progress(self, sentence: str) -> None:
-        """One sentence from a progress window, under the app's speech rules.
-
-        The window asks for its milestones here, so a job speaks only where
-        progress.py allows it, and stays quiet when a screen reader is running
-        or the setting is off.
-        """
-        self._speak_status(sentence)
-
-    def _speak_status(self, message: str, speak: bool = True) -> None:
-        """Say one line, through the reader when one is running, else our voice.
-
-        This is the one place that decides, so a message cannot be lost between
-        two channels.  A screen reader does not read a piece of text that
-        quietly changes, so with a reader running the words go to it through
-        NVDA's controller client; the app's own voice stays quiet.  With no
-        reader running the app speaks with its own model, as before.  A machine
-        with no NVDA client at all falls back to the app's own voice rather
-        than saying nothing.
-        """
-        if not speak or self._closing or not message:
-            return
-        if not self.settings.get("speak_status", True):
-            return
-        if screen_reader_running():
-            if speech.nvda_say(message):
-                return
-            if speech.nvda_client_available():
-                # A reader is running and it is not NVDA: it reads the window
-                # itself, so the app stays quiet rather than talking over it.
-                return
-        if self._busy_speaking:
-            return
-        if not tts.model_installed():
-            return
-
-        def work():
-            self._busy_speaking = True
-            path = None
-            try:
-                import tempfile
-
-                folder = Path(tempfile.mkdtemp(prefix="spasht-status-"))
-                path = folder / "status.wav"
-                self.engine.render(message, path, voice=voices.DEFAULT_VOICE,
-                                   language=self.settings.get("language") or "",
-                                   speed=float(self.settings.get("speed", 1.0)),
-                                   steps=int(self.settings.get("steps", 8)),
-                                   piece_dir=folder)
-                if os.name == "nt":
-                    import winsound
-
-                    winsound.PlaySound(str(path), winsound.SND_FILENAME)
-            except Exception:
-                pass
-            finally:
-                self._busy_speaking = False
-
-        threading.Thread(target=work, name="speak-status", daemon=True).start()
 
     def _player_state(self, state: str) -> None:
         page = self.pages.get("Text to voice")
@@ -284,7 +199,10 @@ class MainFrame(wx.Frame):
             # A command that cannot run yet is disabled in the menu, the same as
             # its button, so the two never disagree about what is possible.
             item.Enable(bool(enabled))
-            self.Bind(wx.EVT_MENU, lambda _event, run=handler: run(), item)
+            # Bind the id.  Binding the MenuItem object binds to a source that
+            # never generates an event, which is why the page's own menu items
+            # did nothing at all.
+            self.Bind(wx.EVT_MENU, lambda _event, run=handler: run(), id=item.GetId())
         bar.Append(own, page.menu_name)
 
         tools = wx.Menu()
@@ -419,8 +337,7 @@ class MainFrame(wx.Frame):
         # Where focus goes when this is over: the row in the model list if the
         # list is the page in front, and otherwise the control that asked.
         opener = wx.Window.FindFocus()
-        window = ProgressWindow(self, "Downloading %s" % model.title,
-                                on_say=self.speak_progress)
+        window = ProgressWindow(self, "Downloading %s" % model.title)
         window.Show()
         failure = {}
 
@@ -590,8 +507,7 @@ class MainFrame(wx.Frame):
 
         folder = Path(tempfile.mkdtemp(prefix="spasht-read-"))
         target = folder / (path.stem + ".docx")
-        window = ProgressWindow(self, "Reading %s" % path.name,
-                                on_say=self.speak_progress)
+        window = ProgressWindow(self, "Reading %s" % path.name)
         window.Show()
         outcome = {}
 
@@ -701,8 +617,7 @@ class MainFrame(wx.Frame):
         self._download_update(result)
 
     def _download_update(self, result) -> None:
-        window = ProgressWindow(self, "Downloading the new version",
-                                on_say=self.speak_progress)
+        window = ProgressWindow(self, "Downloading the new version")
         window.Show()
         outcome = {}
 

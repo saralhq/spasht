@@ -26,6 +26,8 @@ from .widgets import (FocusableLabel, StatusControl, caption, describe_controls,
 
 HOME_HEADING = ("Spasht home. Menu bar: Application, Tools, Help. Press Alt for the "
                 "menu bar. Press F1 for all shortcuts.")
+HOME_HELP = ("Press Alt for the menu bar. Press F1 for all shortcuts. "
+             "Tab moves through the buttons on this page.")
 TTS_HEADING = ("Text to voice. Type or paste text, then press Generate. Speech is "
                "generated on this device. Your text and audio are not sent anywhere. "
                "Menu bar: Text to voice, Tools, Help.")
@@ -126,6 +128,12 @@ class HomePage(Page):
             "Download Models. Opens the Download Models page.")
         for button in (self.convert_button, self.voice_button, self.models_button):
             self.sizer.Add(button, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM | wx.EXPAND, 12)
+
+        # On the page, in words: this is how the menu bar is reached, and it
+        # stays where the reader can find it.
+        self.help_line = caption(self, HOME_HELP)
+        self.help_line.Wrap(760)
+        self.sizer.Add(self.help_line, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
 
         self.convert_button.Bind(wx.EVT_BUTTON, lambda _e: self.frame.show_page("Convert PDF"))
         self.voice_button.Bind(wx.EVT_BUTTON, lambda _e: self.frame.show_page("Text to voice"))
@@ -429,6 +437,10 @@ class TtsPage(Page):
             except Exception as exc:  # noqa: BLE001
                 wx.CallAfter(self._failed, "The audio could not be generated: %s" % exc)
                 return
+            finally:
+                # Whatever happened, the page must not be left thinking a run
+                # is still going: Generate would then do nothing for ever.
+                wx.CallAfter(self._generation_ended)
             wx.CallAfter(self._done, result)
 
         threading.Thread(target=work, name="generate-audio", daemon=True).start()
@@ -443,6 +455,12 @@ class TtsPage(Page):
         self.status.set_text(message)
         self.frame.say(message, speak=False)
 
+    def _generation_ended(self) -> None:
+        """The worker thread is gone.  Nothing may be left waiting for it."""
+        if self.generating:
+            self.generating = False
+            self.generate_button.Enable(True)
+
     def _failed(self, message: str):
         self.generating = False
         held = self.frame.registry.release("supertonic-3", finished_ok=False)
@@ -450,6 +468,11 @@ class TtsPage(Page):
             message = "%s %s" % (message, held)
         self.generate_button.Enable(True)
         self.say(message)
+        # Said in a window as well: a status line is silent to a screen reader,
+        # and a failure the user never hears looks like nothing happening.
+        with wx.MessageDialog(self, message, "Audio not generated",
+                              wx.OK | wx.ICON_ERROR) as dialog:
+            dialog.ShowModal()
         self.generate_button.SetFocus()
 
     def _done(self, result):
@@ -466,6 +489,11 @@ class TtsPage(Page):
             self.say("Stopped generating audio. The text is still here.%s"
                      % (" " + held if held else ""))
             self.generate_button.SetFocus()
+            return
+        if not getattr(result, "pieces", 0) or not Path(result.path).exists():
+            # The run came back with nothing: say so instead of pretending.
+            self._failed("The audio was not written. Nothing came out of the "
+                         "speech engine, so there is no file to play.")
             return
         self.audio_path = Path(result.path)
         self.audio_key = self._key()

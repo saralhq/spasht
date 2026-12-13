@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Where a message goes, and what a finished job shows.
+"""What a finished job shows, and what a download does with its files.
 
-Three decisions are pinned here: a message reaches the reader that is running
-(a changed line of text is silent to a screen reader on its own), a machine
-with no NVDA client still says it out loud, and a finished job ends in a window
-with something to open rather than a line of text.
+The app speaks nothing of its own accord, so there is no speech to pin here:
+what is pinned is the window a job ends in, and that the speech model's
+download fetches its own files, counts them, and leaves nothing behind when it
+fails.
 """
 from __future__ import annotations
 
 import os
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 import pytest
@@ -30,96 +29,6 @@ def _settings(monkeypatch, **values):
 
     with open(os.path.join(data, "Spasht", "settings.json"), "w", encoding="utf-8") as handle:
         json.dump(written, handle)
-
-
-# ------------------------------------------------------------------- speech
-class _Frame:
-    """Just enough of the window for the one method that decides where words go.
-
-    Building the real window here would start its startup thread and its 1.2
-    second timer, and those outliving the test is what ends a run in a fatal
-    error instead of a result.
-    """
-
-    def __init__(self, speak_status=True):
-        self.settings = {"speak_status": speak_status}
-        self._busy_speaking = False
-        self._closing = False
-        self.rendered = []
-        frame = self
-
-        class Engine:
-            def render(inner, message, path, **kwargs):
-                frame.rendered.append(message)
-
-        self.engine = Engine()
-
-    def speak(self, message):
-        from pdf_to_accessible_docx.gui import MainFrame
-
-        MainFrame._speak_status(self, message)
-
-
-def test_a_message_goes_to_the_reader_when_one_is_running(monkeypatch):
-    _settings(monkeypatch)
-    from pdf_to_accessible_docx import gui
-
-    frame = _Frame()
-    said = []
-    monkeypatch.setattr(gui, "screen_reader_running", lambda: True)
-    monkeypatch.setattr(gui.speech, "nvda_say", lambda text: said.append(text) or True)
-
-    def no_own_voice():
-        raise AssertionError("the app's own voice spoke over the reader")
-
-    monkeypatch.setattr(gui.tts, "model_installed", no_own_voice)
-    frame.speak("This model is already downloaded.")
-    assert said == ["This model is already downloaded."], said
-
-
-def test_with_no_nvda_client_the_apps_own_voice_still_says_it(monkeypatch):
-    _settings(monkeypatch)
-    from pdf_to_accessible_docx import gui
-
-    frame = _Frame()
-    monkeypatch.setattr(gui, "screen_reader_running", lambda: True)
-    monkeypatch.setattr(gui.speech, "nvda_say", lambda text: False)
-    monkeypatch.setattr(gui.speech, "nvda_client_available", lambda: False)
-    monkeypatch.setattr(gui.tts, "model_installed", lambda: True)
-    frame.speak("Indra OCR is ready.")
-    for _ in range(50):
-        if frame.rendered:
-            break
-        time.sleep(0.02)
-    assert frame.rendered == ["Indra OCR is ready."], frame.rendered
-
-
-def test_a_reader_that_is_not_nvda_is_not_talked_over(monkeypatch):
-    _settings(monkeypatch)
-    from pdf_to_accessible_docx import gui
-
-    frame = _Frame()
-    monkeypatch.setattr(gui, "screen_reader_running", lambda: True)
-    monkeypatch.setattr(gui.speech, "nvda_say", lambda text: False)
-    monkeypatch.setattr(gui.speech, "nvda_client_available", lambda: True)
-    monkeypatch.setattr(gui.tts, "model_installed", lambda: True)
-    frame.speak("Anything at all.")
-    time.sleep(0.1)
-    assert frame.rendered == [], "spoke over another reader"
-
-
-def test_the_speak_status_setting_still_silences_everything(monkeypatch):
-    _settings(monkeypatch, speak_status=False)
-    from pdf_to_accessible_docx import gui
-
-    frame = _Frame(speak_status=False)
-    monkeypatch.setattr(gui, "screen_reader_running", lambda: True)
-    monkeypatch.setattr(gui.speech, "nvda_say",
-                        lambda text: pytest.fail("spoke with the setting off"))
-    monkeypatch.setattr(gui.tts, "model_installed", lambda: True)
-    frame.speak("Anything at all.")
-    time.sleep(0.1)
-    assert frame.rendered == []
 
 
 # --------------------------------------------------------------- the window
