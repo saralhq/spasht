@@ -66,16 +66,21 @@ def big(control, points=12, height=44):
     return control
 
 
-def heading(parent, text: str) -> FocusableLabel:
-    """A page's first control: what this page is, and how to get around.
+def heading(parent, text: str) -> wx.StaticText:
+    """What this page is, as text: never a Tab stop.
 
-    The name is the page's own name, so Tab does not repeat the whole
-    description at every control.  The description stays on the heading, where
-    it is announced when the page opens and can be read again on demand.
+    A heading that takes focus has its description read every time the user
+    tabs back up to the top, which is the whole page description again.  So the
+    heading is plain text, out of the tab order; the description is spoken once
+    when the page opens (MainFrame.show_page does that) and is still on the
+    heading for anyone who reads the window with the reading keys.
     """
-    label = FocusableLabel(parent, label=escape_label(text))
+    label = wx.StaticText(parent, label=escape_label(text))
     label.SetName(short_name(text))
     label.SetHelpText(text)
+    # Kept as data too: wxGTK has no help text, so the page reads it from here
+    # to say what it is when it opens.
+    label.description = text
     font = label.GetFont()
     font.SetPointSize(13)
     font.SetWeight(wx.FONTWEIGHT_BOLD)

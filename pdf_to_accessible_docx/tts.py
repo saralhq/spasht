@@ -427,6 +427,9 @@ class QueuePlayer:
         self.finished_run = False
         self._current = None
         self._failed = False
+        # Set while this class itself stops the control, so the STOP event it
+        # fires is not mistaken for "this piece finished".
+        self._stopping = False
         self.control = wx.media.MediaCtrl(window, style=wx.SIMPLE_BORDER)
         self.control.Hide()
         self.control.Bind(wx.media.EVT_MEDIA_FINISHED, self._on_finished)
@@ -497,6 +500,14 @@ class QueuePlayer:
         path = self.queue.pop(0)
         self._current = path
         try:
+            # A control that has just finished a file will not play another one
+            # until it is stopped: Load returns success, no audio arrives, and
+            # the window looks like Play did nothing at all.
+            self._stopping = True
+            try:
+                self.control.Stop()
+            finally:
+                self._stopping = False
             loaded = self.control.Load(str(path))
         except Exception:
             loaded = False
@@ -520,7 +531,7 @@ class QueuePlayer:
             self.on_state("playing")
 
     def _on_finished(self, _event) -> None:
-        if self.paused:
+        if self.paused or self._stopping:
             return
         self.playing = False
         self._next()

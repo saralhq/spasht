@@ -33,13 +33,38 @@ def _settings(monkeypatch, **values):
 
 
 # ------------------------------------------------------------------- speech
+class _Frame:
+    """Just enough of the window for the one method that decides where words go.
+
+    Building the real window here would start its startup thread and its 1.2
+    second timer, and those outliving the test is what ends a run in a fatal
+    error instead of a result.
+    """
+
+    def __init__(self, speak_status=True):
+        self.settings = {"speak_status": speak_status}
+        self._busy_speaking = False
+        self._closing = False
+        self.rendered = []
+        frame = self
+
+        class Engine:
+            def render(inner, message, path, **kwargs):
+                frame.rendered.append(message)
+
+        self.engine = Engine()
+
+    def speak(self, message):
+        from pdf_to_accessible_docx.gui import MainFrame
+
+        MainFrame._speak_status(self, message)
+
+
 def test_a_message_goes_to_the_reader_when_one_is_running(monkeypatch):
-    wx = pytest.importorskip("wx")
     _settings(monkeypatch)
     from pdf_to_accessible_docx import gui
 
-    _app = wx.GetApp() or wx.App(False)  # one App for the whole process
-    frame = gui.MainFrame()
+    frame = _Frame()
     said = []
     monkeypatch.setattr(gui, "screen_reader_running", lambda: True)
     monkeypatch.setattr(gui.speech, "nvda_say", lambda text: said.append(text) or True)
@@ -48,70 +73,53 @@ def test_a_message_goes_to_the_reader_when_one_is_running(monkeypatch):
         raise AssertionError("the app's own voice spoke over the reader")
 
     monkeypatch.setattr(gui.tts, "model_installed", no_own_voice)
-    try:
-        frame.say("This model is already downloaded.")
-        assert said == ["This model is already downloaded."], said
-    finally:
-        frame.Destroy()
+    frame.speak("This model is already downloaded.")
+    assert said == ["This model is already downloaded."], said
 
 
 def test_with_no_nvda_client_the_apps_own_voice_still_says_it(monkeypatch):
-    wx = pytest.importorskip("wx")
     _settings(monkeypatch)
     from pdf_to_accessible_docx import gui
 
-    _app = wx.GetApp() or wx.App(False)  # one App for the whole process
-    frame = gui.MainFrame()
-    rendered = []
+    frame = _Frame()
     monkeypatch.setattr(gui, "screen_reader_running", lambda: True)
     monkeypatch.setattr(gui.speech, "nvda_say", lambda text: False)
     monkeypatch.setattr(gui.speech, "nvda_client_available", lambda: False)
     monkeypatch.setattr(gui.tts, "model_installed", lambda: True)
-    monkeypatch.setattr(frame.engine, "render", lambda *args, **kwargs: rendered.append(args))
-    try:
-        frame.say("Indra OCR is ready.")
-        for _ in range(50):
-            if rendered:
-                break
-            time.sleep(0.02)
-        assert rendered, "the message was not said anywhere"
-        assert rendered[0][0] == "Indra OCR is ready."
-    finally:
-        frame.Destroy()
+    frame.speak("Indra OCR is ready.")
+    for _ in range(50):
+        if frame.rendered:
+            break
+        time.sleep(0.02)
+    assert frame.rendered == ["Indra OCR is ready."], frame.rendered
 
 
 def test_a_reader_that_is_not_nvda_is_not_talked_over(monkeypatch):
-    wx = pytest.importorskip("wx")
     _settings(monkeypatch)
     from pdf_to_accessible_docx import gui
 
-    _app = wx.GetApp() or wx.App(False)  # one App for the whole process
-    frame = gui.MainFrame()
+    frame = _Frame()
     monkeypatch.setattr(gui, "screen_reader_running", lambda: True)
     monkeypatch.setattr(gui.speech, "nvda_say", lambda text: False)
     monkeypatch.setattr(gui.speech, "nvda_client_available", lambda: True)
-    monkeypatch.setattr(frame.engine, "render",
-                        lambda *args, **kwargs: pytest.fail("spoke over another reader"))
-    try:
-        frame.say("Anything at all.")
-    finally:
-        frame.Destroy()
+    monkeypatch.setattr(gui.tts, "model_installed", lambda: True)
+    frame.speak("Anything at all.")
+    time.sleep(0.1)
+    assert frame.rendered == [], "spoke over another reader"
 
 
 def test_the_speak_status_setting_still_silences_everything(monkeypatch):
-    wx = pytest.importorskip("wx")
     _settings(monkeypatch, speak_status=False)
     from pdf_to_accessible_docx import gui
 
-    _app = wx.GetApp() or wx.App(False)  # one App for the whole process
-    frame = gui.MainFrame()
+    frame = _Frame(speak_status=False)
     monkeypatch.setattr(gui, "screen_reader_running", lambda: True)
     monkeypatch.setattr(gui.speech, "nvda_say",
                         lambda text: pytest.fail("spoke with the setting off"))
-    try:
-        frame.say("Anything at all.")
-    finally:
-        frame.Destroy()
+    monkeypatch.setattr(gui.tts, "model_installed", lambda: True)
+    frame.speak("Anything at all.")
+    time.sleep(0.1)
+    assert frame.rendered == []
 
 
 # --------------------------------------------------------------- the window
@@ -134,6 +142,7 @@ def test_a_finished_job_offers_the_file_and_the_folder():
     finally:
         dialog.Destroy()
         frame.Destroy()
+        wx.Yield()
 
 
 def test_a_download_with_no_file_offers_only_the_folder():
@@ -150,6 +159,7 @@ def test_a_download_with_no_file_offers_only_the_folder():
     finally:
         dialog.Destroy()
         frame.Destroy()
+        wx.Yield()
 
 
 # ------------------------------------------------------------ the download
@@ -223,3 +233,42 @@ def test_a_failed_speech_download_leaves_nothing_behind(monkeypatch, tmp_path):
         model.download()
     assert not target.exists(), "a failed download left a folder that looks installed"
     assert not (tmp_path / ".supertonic.tmp").exists()
+
+
+# --------------------------------------------------------------- the player
+def test_a_control_is_stopped_before_the_next_file_is_loaded():
+    """A control that just finished a file will not play another one.
+
+    Load returns success, no audio arrives, and Play looks like it did
+    nothing.  So the queue stops the control first, and the STOP event that
+    causes is not counted as "this piece finished".
+    """
+    from pdf_to_accessible_docx import tts
+
+    calls = []
+
+    class Control:
+        def Stop(self):
+            calls.append("stop")
+
+        def Load(self, path):
+            calls.append("load %s" % Path(path).name)
+            return True
+
+    player = tts.QueuePlayer.__new__(tts.QueuePlayer)
+    player.control = Control()
+    player.queue = [Path("/tmp/piece-0001.wav")]
+    player.playing = False
+    player.paused = False
+    player.finished_run = False
+    player._current = None
+    player._failed = False
+    player._stopping = False
+    player.on_state = lambda state: calls.append("state %s" % state)
+
+    player._next()
+    assert calls[:2] == ["stop", "load piece-0001.wav"], calls
+    assert player.playing is True
+    player._stopping = True
+    player._on_finished(None)
+    assert player.playing is True, "our own Stop was taken for a finished piece"

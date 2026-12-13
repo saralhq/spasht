@@ -94,6 +94,11 @@ class MainFrame(wx.Frame):
         self._busy_speaking = False
         self._settings_opener = None
         self._update_running = False
+        # Set the moment the window is on its way out.  A timer or a startup
+        # thread that fires after the window is gone is a crash at exit, not a
+        # quiet no-op, so everything that speaks or writes checks this first.
+        self._closing = False
+        self._whats_new_timer = None
 
         root = wx.BoxSizer(wx.VERTICAL)
         self.pages: dict = {}
@@ -117,7 +122,7 @@ class MainFrame(wx.Frame):
 
         self._build_accelerators()
         self.show_page("Home")
-        wx.CallLater(1200, self._show_whats_new_once)
+        self._whats_new_timer = wx.CallLater(1200, self._show_whats_new_once)
         self.Bind(wx.EVT_CLOSE, self.on_close)
 
         threading.Thread(target=self._startup_checks, daemon=True).start()
@@ -150,6 +155,9 @@ class MainFrame(wx.Frame):
             page.reload()
         self.Layout()
         page.focus_first()
+        # The page says what it is once, here, and never again while the user
+        # tabs around it.
+        self._speak_status(page.opening_words())
 
     def refresh_menu(self) -> None:
         """Rebuild the menu bar for the current page's state."""
@@ -187,6 +195,8 @@ class MainFrame(wx.Frame):
         taken away from the user to show a message, and nothing has to be
         given back afterwards.
         """
+        if self._closing:
+            return
         self.status_line.SetLabel(message)
         self.status_line.Wrap(max(400, self.GetClientSize().width - 40))
         if self.current_page is not None:
@@ -214,7 +224,9 @@ class MainFrame(wx.Frame):
         with no NVDA client at all falls back to the app's own voice rather
         than saying nothing.
         """
-        if not speak or not self.settings.get("speak_status", True) or not message:
+        if not speak or self._closing or not message:
+            return
+        if not self.settings.get("speak_status", True):
             return
         if screen_reader_running():
             if speech.nvda_say(message):
@@ -738,6 +750,8 @@ class MainFrame(wx.Frame):
         The version whose notes have been seen is written down, so it opens once
         and not on every start.
         """
+        if self._closing:
+            return
         seen = str(self.settings.get("seen_version") or "")
         if seen == __version__:
             return
@@ -751,12 +765,16 @@ class MainFrame(wx.Frame):
     def _startup_checks(self) -> None:
         missing = [model.title for model in self.registry.all()
                    if not model.installed()]
-        if missing:
-            wx.CallAfter(self.say, self._missing_sentence(missing), False)
-        else:
-            wx.CallAfter(self.say, "Ready.", False)
+        sentence = self._missing_sentence(missing) if missing else "Ready."
+        # Through a guard: this runs on a thread that can outlive the window,
+        # and a CallAfter onto a destroyed window ends the whole program.
+        wx.CallAfter(self._say_unless_closing, sentence, False)
         if self.settings.get("check_updates", True) and not self.automated:
             self.check_updates(quiet=True)
+
+    def _say_unless_closing(self, message: str, speak: bool = True) -> None:
+        if not self._closing:
+            self.say(message, speak=speak)
 
     @staticmethod
     def _missing_sentence(missing) -> str:
@@ -767,6 +785,31 @@ class MainFrame(wx.Frame):
                 % " and ".join(missing))
 
     # ---------------------------------------------------------------- close
+    def shutdown(self) -> None:
+        """Put the window away and stop anything that would speak after it.
+
+        Close calls this, and so do tests: a pending timer, a startup thread or
+        a speaking thread left behind is a crash at interpreter exit.
+        """
+        self._closing = True
+        try:
+            if self._whats_new_timer is not None:
+                self._whats_new_timer.Stop()
+        except Exception:
+            pass
+        try:
+            self.player.close()
+        except Exception:
+            pass
+        try:
+            self.engine.close()
+        except Exception:
+            pass
+        try:
+            self.Destroy()
+        except Exception:
+            pass
+
     def on_close(self, _event=None):
         busy = False
         page = self.pages.get("Convert PDF")
@@ -781,15 +824,7 @@ class MainFrame(wx.Frame):
                     return
         self.settings["output_dir"] = str(self.output_dir)
         self.save_settings()
-        try:
-            self.player.close()
-        except Exception:
-            pass
-        try:
-            self.engine.close()
-        except Exception:
-            pass
-        self.Destroy()
+        self.shutdown()
 
     # ------------------------------------------------------------ automation
     def conversion_finished(self, done) -> None:

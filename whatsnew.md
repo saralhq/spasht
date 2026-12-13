@@ -38,6 +38,15 @@ It does not start playing on its own.
 
 ## Bugs fixed
 
+A page's heading is plain text now, out of the Tab order, so tabbing back to
+the top no longer reads the whole page description again. The description is
+said once, when the page opens.
+
+Play plays the file that was written, and the player stops the audio control
+before loading the next file: a control that has just finished a file will not
+play another one, which is why Play could do nothing at all. If nothing starts,
+the app now says so and gives the path of the audio file to open.
+
 The progress window is a window of its own that does not block the app: five
 lines to arrow through (percentage, total size, downloaded, remaining, speed),
 then what the job is doing, a progress bar, and Stop. Escape stops at once
