@@ -18,6 +18,7 @@ import html as htmlmod
 import re
 from dataclasses import dataclass, field
 
+from .images import PageImages
 from .textlayer import pdf_outline, pdf_page_lines, size_for_block
 from .util import clean_inline, has_marker, norm, numbering_depth, strip_bullet
 
@@ -43,18 +44,71 @@ MAX_CAPTION_CHARS = 200
 CONFUSED_BULLETS = set("DdeEoO\u00a9\u00ae*\u2022\u25cf\u25aa-\u2013\u2014vV")
 
 
+# Word refuses more than 63 columns, so no single cell can span more than that.
+_MAX_SPAN = 63
+_SPAN_ATTR = r'%s\s*=\s*"?\s*(\d+)'
+
+
+def _span(attrs, name):
+    m = re.search(_SPAN_ATTR % name, attrs or "", re.I)
+    if not m:
+        return 1
+    try:
+        return max(1, min(_MAX_SPAN, int(m.group(1))))
+    except ValueError:
+        return 1
+
+
 def parse_html_table(table_html):
-    """[[(is_header, text), ...], ...] from Indra's <table> HTML."""
+    """[[(is_header, text), ...], ...] from Indra's <table> HTML.
+
+    A cell that spans columns or rows is laid out over the grid it covers, so
+    every row of the table has the same columns and each cell's text stays under
+    its own heading.  Counting a colspan="2" cell as one cell shifted every cell
+    after it one column to the left, which turned a worksheet's sub-questions
+    and a matching exercise's two halves into the wrong columns.
+    """
     rows = []
+    # column index -> [rows still to fill, is_header, text], for rowspan cells.
+    pending = {}
     for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", table_html, re.S | re.I):
         cells = []
         for m in re.finditer(r"<t([hd])([^>]*)>(.*?)</t\1>", tr, re.S | re.I):
             txt = re.sub(r"<[^>]+>", " ", m.group(3))
             txt = htmlmod.unescape(txt)
             txt = re.sub(r"\s*\n\s*", " ", txt)
-            cells.append((m.group(1).lower() == "h", clean_inline(txt)))
-        if cells:
-            rows.append(cells)
+            cells.append((m.group(1).lower() == "h", clean_inline(txt),
+                          _span(m.group(2), "colspan"), _span(m.group(2), "rowspan")))
+        if not cells and not pending:
+            continue
+        row = []
+        col = 0
+        queue = list(cells)
+
+        def take_pending(column):
+            left, is_header, text = pending[column]
+            row.append((is_header, text))
+            if left <= 1:
+                del pending[column]
+            else:
+                pending[column] = [left - 1, is_header, text]
+
+        while queue or col in pending:
+            if col in pending:
+                take_pending(col)
+                col += 1
+                continue
+            is_header, text, colspan, rowspan = queue.pop(0)
+            for k in range(colspan):
+                row.append((is_header, text if k == 0 else ""))
+                if rowspan > 1:
+                    pending[col + k] = [rowspan - 1, is_header, text if k == 0 else ""]
+            col += colspan
+        while col in pending:
+            take_pending(col)
+            col += 1
+        if row:
+            rows.append(row)
     return rows
 
 
@@ -119,6 +173,14 @@ class ElementSet:
     heading_levels_inferred: bool = True
     # Which signal decided the levels, for the report and for --verbose.
     heading_level_source: str = ""
+    # How many pictures were carried into the document, and where they were
+    # written while the .docx was being built.
+    images: int = 0
+    image_dir: str | None = None
+    # Pages that had no readable text of their own and are in the document as
+    # the picture of the page.  Nothing is lost, so nothing is announced as
+    # missing; the result may still say the page is there as a picture.
+    pages_as_pictures: list = field(default_factory=list)
 
     @property
     def levels(self):
@@ -225,8 +287,8 @@ def _heading_levels(pages, pdf_path, dpi, verbose):
     # a heading stands out by being taller than this.
     body_heights = []
     for page in pages:
-        for block in page.blocks:
-            if block["label"] in ("Text", "List-Group") and len(block.get("text") or "") >= 20:
+        for block in getattr(page, "blocks", None) or []:
+            if block.get("label") in ("Text", "List-Group") and len(block.get("text") or "") >= 20:
                 height = _block_line_height(block)
                 if height:
                     body_heights.append(height)
@@ -242,9 +304,9 @@ def _heading_levels(pages, pdf_path, dpi, verbose):
             lines, page_h = pdf_page_lines(pdf_path, pno)
         except Exception:
             lines, page_h = [], 0.0
-        for bno, block in enumerate(page.blocks):
-            label = block["label"]
-            size = (size_for_block(block["text"], lines, block.get("bbox"), page_h, dpi)
+        for bno, block in enumerate(getattr(page, "blocks", None) or []):
+            label = block.get("label")
+            size = (size_for_block(block.get("text") or "", lines, block.get("bbox"), page_h, dpi)
                     if lines else None)
             if size:
                 measured_is_size = True
@@ -330,102 +392,211 @@ def _heading_levels(pages, pdf_path, dpi, verbose):
     return levels, body_size_guess, merged, title_key, bool(chosen), source
 
 
-def build_elements(pages, pdf_path, *, dpi=200, keep_furniture=False, verbose=False):
+def _emit_page(pno, page, out, levels, title_key, keep_furniture, positions=None):
+    """Turn one page's blocks into elements, appending them to ``out``.
+
+    ``positions`` collects (top y of the block, index of its first element) so a
+    picture can be written where it sits on the page instead of at the end.
+    """
+    tables_html = re.findall(r"<table>.*?</table>", page.markdown or "", re.S | re.I)
+    table_i = 0
+    list_buffer = {"fmt": None, "items": [], "token": None}
+
+    def flush_list():
+        if list_buffer["items"]:
+            out.elements.append(("list", list_buffer["fmt"], list_buffer["items"]))
+            list_buffer["items"] = []
+            list_buffer["fmt"] = None
+            list_buffer["token"] = None
+
+    def add_list(fmt, items, token=None):
+        if list_buffer["fmt"] and list_buffer["fmt"] != fmt:
+            flush_list()
+        list_buffer["fmt"] = fmt
+        if token:
+            list_buffer["token"] = token
+        list_buffer["items"].extend(items)
+
+    for bno, block in enumerate(page.blocks):
+        label = block["label"]
+        if positions is not None:
+            bbox = block.get("bbox") or ()
+            positions.append((float(bbox[1]) if len(bbox) >= 2 else None,
+                              len(out.elements)))
+        text = block["text"] or ""
+        if label in SKIP_LABELS and not keep_furniture:
+            out.furniture_dropped += 1
+            continue
+        raw_lines = [clean_inline(l) for l in text.split("\n") if l.strip()]
+
+        # A block the level pass promoted from List-Group to a heading is a
+        # heading here too, or it would be given a level and then written
+        # out as a list item.
+        if label == "Section-Header" or (pno, bno) in levels:
+            flush_list()
+            clean = clean_inline(text.replace("\n", " "))
+            if not clean:
+                continue
+            if title_key and (pno, bno) == title_key:
+                out.elements.append(("title", clean))
+                out.title = clean
+                continue
+            lv = levels.get((pno, bno), 1)
+            out.elements.append(("heading", lv, clean))
+            out.headings_seen.append((lv, clean))
+        elif label == "List-Group":
+            found = split_list_block(raw_lines)
+            if found[0] is None:
+                # No bullet or number anywhere: justified prose that Indra
+                # grouped as a list.  Keep it a paragraph instead.
+                flush_list()
+                para = clean_inline(" ".join(raw_lines))
+                if para:
+                    out.elements.append(("para", para))
+                continue
+            add_list(*found)
+        elif label == "Table":
+            flush_list()
+            if table_i < len(tables_html):
+                rows = parse_html_table(tables_html[table_i])
+                table_i += 1
+                if rows:
+                    out.elements.append(("table", rows))
+        elif label == "Caption":
+            flush_list()
+            out.elements.append(("caption", clean_inline(text.replace("\n", " "))))
+        else:  # Text, Footnote, Table-Of-Contents, Form, anything else
+            found = split_list_block(raw_lines) if len(raw_lines) > 1 else (None, [], None)
+            if found[0] is None and len(raw_lines) == 1 and list_buffer["token"]:
+                # One more bullet read as the same look-alike character:
+                # it belongs to the list that is still open.
+                line = raw_lines[0]
+                token = list_buffer["token"]
+                if line.startswith(token + " "):
+                    found = ("bullet", [line[len(token):].strip()], None)
+            if found[0] is not None:
+                add_list(*found)
+                continue
+            flush_list()
+            para = clean_inline(" ".join(text.split("\n")))
+            if para:
+                out.elements.append(("para", para))
+    flush_list()
+
+
+_MD_HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
+_MD_TABLE = re.compile(r"<table>.*?</table>", re.S | re.I)
+
+
+def _markdown_elements(text):
+    """Elements from the reader's own markdown, for a page with no blocks."""
+    elements = []
+
+    def lines(chunk):
+        for raw in chunk.splitlines():
+            line = raw.strip()
+            if not line:
+                continue
+            m = _MD_HEADING.match(line)
+            if m:
+                heading = clean_inline(m.group(2))
+                if heading:
+                    elements.append(("heading", min(3, len(m.group(1))), heading))
+                continue
+            if not line.strip("#"):
+                # A heading mark with no heading under it: nothing to write.
+                continue
+            clean = clean_inline(re.sub(r"^[-*]\s+", "", line))
+            if clean:
+                elements.append(("para", clean))
+
+    pos = 0
+    for m in _MD_TABLE.finditer(text):
+        lines(text[pos:m.start()])
+        rows = parse_html_table(m.group(0))
+        if rows:
+            elements.append(("table", rows))
+        pos = m.end()
+    lines(text[pos:])
+    return elements
+
+
+def _page_text_elements(page, out):
+    """What a page still gives when its blocks gave nothing at all.
+
+    A page the layout pass hands back with no blocks is not an empty page.  The
+    reader still has its markdown, and a single coloured line, a lone table or a
+    page of plain paragraphs can end up there with no block at all.  Taking the
+    page's silence for emptiness is what lost two whole pages of a 232-page book.
+    """
+    elements = _markdown_elements(getattr(page, "markdown", "") or "")
+    for el in elements:
+        if el[0] == "heading":
+            out.headings_seen.append((el[1], el[2]))
+        elif el[0] == "title":
+            out.title = el[1]
+    return elements
+
+
+def _insert_images(out, page_start, positions, pictures, dpi, page_h_pt, page_no):
+    """Write a page's pictures between the blocks they sit between.
+
+    The pictures arrive top first; they are inserted bottom first so that the
+    element indexes of the ones above them stay correct.
+    """
+    count = 0
+    for path, width_pt, height_pt, top_pt, _left in reversed(pictures):
+        count += 1
+        top_px = (page_h_pt - top_pt) * dpi / 72.0 if page_h_pt else None
+        at = page_start
+        for y, element_index in positions:
+            if top_px is None or y is None or y <= top_px:
+                at = element_index + 1
+        alt = "Picture from page %d of the PDF" % page_no
+        out.elements.insert(at, ("image", path, width_pt, height_pt, alt))
+    return count
+
+
+def build_elements(pages, pdf_path, *, dpi=200, keep_furniture=False, verbose=False,
+                   images=True):
     levels, body_size, sizes, title_key, inferred, source = _heading_levels(
         pages, pdf_path, dpi, verbose)
 
     out = ElementSet(body_size=body_size, heading_sizes=sizes,
                      heading_levels_inferred=inferred, heading_level_source=source)
+    picture_source = PageImages(pdf_path) if images else None
     for pno, page in enumerate(pages):
-        if getattr(page, "source", "") == "error":
-            # Indra could not read this page at all.  Saying nothing would leave
-            # a blind reader with a document that silently skips it.
-            note = getattr(page, "note", "") or "the reader gave no reason"
-            out.elements.append((
-                "note",
-                "Page %d of this PDF could not be read, so its text is missing "
-                "here. The reader said: %s" % (pno + 1, note)))
-            continue
-        tables_html = re.findall(r"<table>.*?</table>", page.markdown or "", re.S | re.I)
-        table_i = 0
-        list_buffer = {"fmt": None, "items": [], "token": None}
-
-        def flush_list():
-            if list_buffer["items"]:
-                out.elements.append(("list", list_buffer["fmt"], list_buffer["items"]))
-                list_buffer["items"] = []
-                list_buffer["fmt"] = None
-                list_buffer["token"] = None
-
-        def add_list(fmt, items, token=None):
-            if list_buffer["fmt"] and list_buffer["fmt"] != fmt:
-                flush_list()
-            list_buffer["fmt"] = fmt
-            if token:
-                list_buffer["token"] = token
-            list_buffer["items"].extend(items)
-
-        for bno, block in enumerate(page.blocks):
-            label = block["label"]
-            text = block["text"] or ""
-            if label in SKIP_LABELS and not keep_furniture:
-                out.furniture_dropped += 1
-                continue
-            raw_lines = [clean_inline(l) for l in text.split("\n") if l.strip()]
-
-            # A block the level pass promoted from List-Group to a heading is a
-            # heading here too, or it would be given a level and then written
-            # out as a list item.
-            if label == "Section-Header" or (pno, bno) in levels:
-                flush_list()
-                clean = clean_inline(text.replace("\n", " "))
-                if not clean:
-                    continue
-                if title_key and (pno, bno) == title_key:
-                    out.elements.append(("title", clean))
-                    out.title = clean
-                    continue
-                lv = levels.get((pno, bno), 1)
-                out.elements.append(("heading", lv, clean))
-                out.headings_seen.append((lv, clean))
-            elif label == "List-Group":
-                found = split_list_block(raw_lines)
-                if found[0] is None:
-                    # No bullet or number anywhere: justified prose that Indra
-                    # grouped as a list.  Keep it a paragraph instead.
-                    flush_list()
-                    para = clean_inline(" ".join(raw_lines))
-                    if para:
-                        out.elements.append(("para", para))
-                    continue
-                add_list(*found)
-            elif label == "Table":
-                flush_list()
-                if table_i < len(tables_html):
-                    rows = parse_html_table(tables_html[table_i])
-                    table_i += 1
-                    if rows:
-                        out.elements.append(("table", rows))
-            elif label == "Caption":
-                flush_list()
-                out.elements.append(("caption", clean_inline(text.replace("\n", " "))))
-            else:  # Text, Footnote, Table-Of-Contents, Form, anything else
-                found = split_list_block(raw_lines) if len(raw_lines) > 1 else (None, [], None)
-                if found[0] is None and len(raw_lines) == 1 and list_buffer["token"]:
-                    # One more bullet read as the same look-alike character:
-                    # it belongs to the list that is still open.
-                    line = raw_lines[0]
-                    token = list_buffer["token"]
-                    if line.startswith(token + " "):
-                        found = ("bullet", [line[len(token):].strip()], None)
-                if found[0] is not None:
-                    add_list(*found)
-                    continue
-                flush_list()
-                para = clean_inline(" ".join(text.split("\n")))
-                if para:
-                    out.elements.append(("para", para))
-        flush_list()
+        start = len(out.elements)
+        positions = []
+        if getattr(page, "source", "") != "error":
+            try:
+                _emit_page(pno, page, out, levels, title_key, keep_furniture, positions)
+            except Exception:  # noqa: BLE001
+                # One page that cannot be rebuilt must not take the rest of the
+                # document with it.  Whatever it wrote before failing is
+                # dropped, and the page's own text is kept in its place.
+                del out.elements[start:]
+        if len(out.elements) == start:
+            # The page gave no elements at all: no block became anything, and
+            # the page would vanish from the document.  Its own text is still
+            # there, so it is written instead of nothing.
+            out.elements.extend(_page_text_elements(page, out))
+        wrote_text = len(out.elements) > start
+        if picture_source is not None:
+            chars = len((getattr(page, "markdown", "") or "").strip()) + sum(
+                len(b.get("text") or "") for b in getattr(page, "blocks", None) or [])
+            pictures = picture_source.for_page(pno, chars)
+            if pictures:
+                out.images += _insert_images(out, start, positions, pictures, dpi,
+                                             picture_source.page_height(pno), pno + 1)
+                if not wrote_text:
+                    # A page of text that could not be read, or a page that is
+                    # only a picture: the page is here as itself.  Nothing is
+                    # missing, so nothing in the document says it is.
+                    out.pages_as_pictures.append(pno + 1)
+    if picture_source is not None:
+        out.image_dir = str(picture_source.out_dir)
+        picture_source.close()
     _mark_captions(out.elements)
     return out
 
@@ -467,6 +638,8 @@ def elements_to_markdown(elements) -> str:
             for item in el[2]:
                 chunks.append(("- " if el[1] == "bullet" else "") + item)
             chunks.append("")
+        elif el[0] == "image":
+            chunks.append("![" + el[4] + "](" + str(el[1]) + ")\n")
         elif el[0] == "table":
             for row in el[1]:
                 chunks.append(" | ".join(c[1] for c in row))
