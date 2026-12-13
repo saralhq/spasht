@@ -167,6 +167,248 @@ jobs:
           name: windows-portable-zip
           path: dist/*.zip
 
+  preloaded-portable-zips:
+    name: portable zips with the models inside (OCR and speech)
+    needs: build-installer
+    runs-on: windows-latest
+    # Two model downloads (about 89 MB of OCR files and 403 MB of speech), two
+    # zips of roughly half a gigabyte, and two extractions to prove them.
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install the packages the models come from
+        # requirements.txt, not a second list of pins written here: the model
+        # revision and the cache layout the files are written in have to be the
+        # ones the packaged app itself would have used, or the zip downloads on
+        # first run and this job has proved nothing.
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-folder-windows
+          path: app
+
+      - name: Two copies of the app, each with portable.flag beside the exe
+        shell: pwsh
+        run: |
+          # Where the artifact unpacked is up to the artifact, not to us.
+          $exe = Get-ChildItem app -Recurse -Filter "Spasht.exe" -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+          if (-not $exe) { throw "the app folder did not arrive: no Spasht.exe under app" }
+          $src = $exe.Directory.FullName
+          Write-Host "the app folder: $src"
+          foreach ($kind in @("ocr", "speech")) {
+            $stage = "dist\preloaded\$kind\Spasht"
+            New-Item -ItemType Directory -Force -Path $stage | Out-Null
+            Copy-Item -Path (Join-Path $src "*") -Destination $stage -Recurse -Force
+            if (-not (Test-Path (Join-Path $stage "Spasht.exe"))) { throw "$kind`: the exe is not in the staged folder" }
+            # The marker is what puts the app in portable mode.  Without it the
+            # app looks in %APPDATA% and finds nothing, however much is in here.
+            New-Item -ItemType File -Path (Join-Path $stage "portable.flag") -Force | Out-Null
+            # paths.py: data_dir() is <app folder>\data in portable mode and
+            # models_dir() is its "models" folder, so this is the folder both
+            # models belong in - the OCR cache under hub\, speech in its own.
+            New-Item -ItemType Directory -Force -Path (Join-Path $stage "data\models") | Out-Null
+          }
+
+      - name: Put the OCR models inside the OCR copy, where the app looks
+        shell: pwsh
+        run: |
+          # paths.py bootstrap(): in portable mode HF_HOME is set to
+          # <app folder>\data\models, before huggingface_hub is imported.
+          # engine.py then asks the library for HF_HUB_CACHE, which is
+          # HF_HOME\hub, so the cache the app reads is
+          # data\models\hub\models--datalab-to--indra-ocr\snapshots\<revision>\.
+          # Setting HF_HOME before python starts is what makes the download
+          # land there: the library reads it when it is imported, not when it
+          # is used.
+          $models = (Resolve-Path "dist\preloaded\ocr\Spasht\data\models").Path
+          $env:HF_HOME = $models
+          $lines = python -c "import indra_ocr; print(indra_ocr.model_dir(math=False))"
+          if ($LASTEXITCODE -ne 0) { throw "the OCR model download failed ($LASTEXITCODE)" }
+          $snapshot = @($lines) | Where-Object { $_ -and $_.Trim() } | Select-Object -Last 1
+          if (-not $snapshot) { throw "the OCR download printed no model folder" }
+          $snapshot = $snapshot.Trim()
+          Write-Host "the OCR models landed in: $snapshot"
+          if (-not $snapshot.StartsWith($models, [StringComparison]::OrdinalIgnoreCase)) {
+            throw "the OCR models did not land in the portable folder: they went to $snapshot, not under $models. HF_HOME was not honored, so the zip would download on first run."
+          }
+
+      - name: Put the speech model inside the speech copy, where the app looks
+        shell: pwsh
+        run: |
+          # tts.py model_folder(): the speech model is a plain folder,
+          # <app folder>\data\models\supertonic, not a Hugging Face cache
+          # entry.  Its own package fetches it, exactly as the app's Download
+          # Models button does, and it writes the files into that folder.
+          $target = (Resolve-Path "dist\preloaded\speech\Spasht\data\models").Path + "\supertonic"
+          python -c "from supertonic.loader import download_model; download_model(r'$target', 'supertonic-3')"
+          if ($LASTEXITCODE -ne 0) { throw "the speech model download failed ($LASTEXITCODE)" }
+          # The app writes the model's language list into the model's own folder
+          # after a download (models.py write_language_metadata).  A preloaded
+          # copy needs the same file, or Listen shows bare codes instead of
+          # language names.  This is the app's own function, not a copy of it.
+          python -c "from pdf_to_accessible_docx.models import write_language_metadata; write_language_metadata(r'$target')"
+          if ($LASTEXITCODE -ne 0) { throw "writing the speech model's language list failed ($LASTEXITCODE)" }
+
+      - name: The model files are where the app will look, and they are not a shell
+        shell: pwsh
+        run: |
+          function Assert-Enough($path, $leastMb, $what) {
+            $files = @(Get-ChildItem $path -Recurse -File -ErrorAction SilentlyContinue)
+            if (-not $files) { throw "$what is not there at all: $path" }
+            $mb = [math]::Round((($files | Measure-Object Length -Sum).Sum / 1MB), 1)
+            if ($mb -lt $leastMb) {
+              throw "$what is only $mb MB in $($files.Count) files; at least $leastMb MB was expected, so the model did not really arrive"
+            }
+            Write-Host "$what : $mb MB in $($files.Count) files"
+          }
+
+          # engine.py MODEL_FILES: det.onnx, meta.json, order.onnx and a
+          # rec_<script>.onnx recogniser.  models_present() asks for exactly
+          # those, so a folder missing one reads as "not installed" and the app
+          # downloads on first run - which is the failure this job exists for.
+          $hub = "dist\preloaded\ocr\Spasht\data\models\hub\models--datalab-to--indra-ocr"
+          if (-not (Test-Path $hub)) { throw "there is no OCR cache at $hub" }
+          $snap = Get-ChildItem "$hub\snapshots" -Directory -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+          if (-not $snap) { throw "the OCR cache holds no snapshot folder" }
+          $names = @(Get-ChildItem $snap.FullName | Select-Object -ExpandProperty Name)
+          foreach ($needed in @("det.onnx", "meta.json", "order.onnx")) {
+            if ($names -notcontains $needed) { throw "$needed is missing from the OCR snapshot, which holds: $($names -join ', ')" }
+          }
+          if (-not ($names | Where-Object { $_ -like "rec*.onnx" })) {
+            throw "no recogniser weights in the OCR snapshot, which holds: $($names -join ', ')"
+          }
+          Assert-Enough "dist\preloaded\ocr\Spasht\data\models" 50 "the OCR models"
+
+          # tts.py model_installed(): the four ONNX graphs, onnx\tts.json and at
+          # least one voice style.  Anything less and Listen says the model is
+          # not found.
+          $speech = "dist\preloaded\speech\Spasht\data\models\supertonic"
+          foreach ($needed in @("tts.json", "unicode_indexer.json", "duration_predictor.onnx",
+                                "text_encoder.onnx", "vector_estimator.onnx", "vocoder.onnx")) {
+            if (-not (Test-Path (Join-Path $speech "onnx\$needed"))) { throw "the speech model has no onnx\$needed" }
+          }
+          if (-not (Test-Path (Join-Path $speech "voice_styles\*.json"))) { throw "the speech model has no voice styles" }
+          if (-not (Test-Path (Join-Path $speech "languages.json"))) { throw "the speech model has no languages.json" }
+          Assert-Enough $speech 250 "the speech model"
+
+      - name: Zip both, laid out like the plain portable zip
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $here = (Get-Location).Path
+          function New-PreloadedZip($source, $name, $mustMatch, $leastMb) {
+            $zip = Join-Path $here $name
+            if (Test-Path $zip) { Remove-Item $zip -Force }
+            # includeBaseDirectory: one "Spasht" folder at the top of the zip, so
+            # a user unzips it and runs Spasht.exe inside, the same shape as
+            # Spasht-Portable-Windows.zip.
+            [System.IO.Compression.ZipFile]::CreateFromDirectory(
+              (Resolve-Path $source).Path, $zip,
+              [System.IO.Compression.CompressionLevel]::Optimal, $true)
+            $archive = [System.IO.Compression.ZipFile]::OpenRead($zip)
+            try {
+              $entries = @($archive.Entries | ForEach-Object { $_.FullName })
+              if (-not ($entries -match "^Spasht/portable\.flag$")) { throw "$name has no Spasht/portable.flag" }
+              if (-not ($entries -match "^Spasht/Spasht\.exe$")) { throw "$name has no Spasht/Spasht.exe" }
+              foreach ($pattern in $mustMatch) {
+                if (-not ($entries -match $pattern)) { throw "$name holds no entry matching $pattern, so the models are not in it" }
+              }
+              $mb = [math]::Round((($archive.Entries | Measure-Object Length -Sum).Sum / 1MB), 1)
+              Write-Host "$name : $($entries.Count) entries, $mb MB unpacked"
+              if ($mb -lt $leastMb) { throw "$name unpacks to only $mb MB, far too small to hold the app and a model" }
+            } finally {
+              $archive.Dispose()
+            }
+            Get-Item $zip | Select-Object Name, Length
+          }
+          New-PreloadedZip "dist\preloaded\ocr\Spasht" "dist\Spasht-Portable-OCR-Windows.zip" `
+            @("^Spasht/data/models/hub/models--datalab-to--indra-ocr/snapshots/.+/det\.onnx$") 120
+          New-PreloadedZip "dist\preloaded\speech\Spasht" "dist\Spasht-Portable-Speech-Windows.zip" `
+            @("^Spasht/data/models/supertonic/onnx/tts\.json$",
+              "^Spasht/data/models/supertonic/voice_styles/.+\.json$") 300
+
+      - name: Prove it - extract each zip and ask the packaged app
+        shell: pwsh
+        run: |
+          # The self test is the app's own answer, from the frozen exe, with the
+          # paths it really resolved.  models.installed() is engine.py
+          # models_present(), which asks huggingface_hub for the snapshot with
+          # local_files_only; speech_installed is tts.model_installed().
+          # HF_HUB_OFFLINE makes a download impossible, so a true here means the
+          # files were found on this disk and nothing was fetched.
+          $env:HF_HUB_OFFLINE = "1"
+          $info = Join-Path $env:TEMP "pdf2aw-selftest.json"
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+          function Prove-Zip($zip, $root, $feature) {
+            if (Test-Path $root) { Remove-Item $root -Recurse -Force }
+            New-Item -ItemType Directory -Force -Path $root | Out-Null
+            # Unpacked the way a user unpacks it, and by .NET rather than
+            # Expand-Archive, which is minutes slower on a folder this size.
+            [System.IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path $zip).Path, $root)
+            $exe = Join-Path $root "Spasht\Spasht.exe"
+            if (-not (Test-Path $exe)) { throw "$zip did not unpack Spasht\Spasht.exe" }
+            if (-not (Test-Path (Join-Path $root "Spasht\portable.flag"))) { throw "$zip did not unpack portable.flag beside the exe" }
+            if (Test-Path $info) { Remove-Item $info -Force }
+            $proc = Start-Process -FilePath $exe -ArgumentList "--selftest" -PassThru
+            # Bounded: a self test that hangs must not eat the job's hour.
+            if (-not $proc.WaitForExit(180000)) {
+              $proc.Kill()
+              throw "$feature`: the packaged app's self test did not finish in three minutes"
+            }
+            $proc.Refresh()
+            if (-not (Test-Path $info)) { throw "$feature`: the packaged app's self test wrote nothing" }
+            $json = Get-Content $info -Raw -Encoding UTF8 | ConvertFrom-Json
+            $json | ConvertTo-Json -Depth 5
+            if ($proc.ExitCode -ne 0) { throw "$feature`: the self test failed ($($proc.ExitCode))" }
+            $data = Join-Path $root "Spasht\data"
+            if (-not $json.paths.portable) { throw "$feature`: the app did not notice portable.flag" }
+            if ($json.paths.data_dir -ne $data) { throw "$feature`: the app's data folder is $($json.paths.data_dir), not $data" }
+            if ($json.paths.hf_home -ne (Join-Path $data "models")) {
+              throw "$feature`: the app points HF_HOME at $($json.paths.hf_home), not at $data\models"
+            }
+            if ($json.paths.data_dir_error) { throw "$feature`: the data folder is not writable: $($json.paths.data_dir_error)" }
+            if ($feature -eq "OCR") {
+              if (-not $json.models.'indra-ocr') {
+                throw "the packaged app does not see the OCR models, so a conversion would download them on first run"
+              }
+            } else {
+              if (-not $json.speech_installed) {
+                throw "the packaged app does not see the speech model, so Listen would download it on first run"
+              }
+            }
+            Write-Host "$feature`: the packaged app found its models offline, in $($json.paths.data_dir)"
+          }
+
+          Prove-Zip "dist\Spasht-Portable-OCR-Windows.zip" "C:\tmp\preloaded\ocr" "OCR"
+          Prove-Zip "dist\Spasht-Portable-Speech-Windows.zip" "C:\tmp\preloaded\speech" "speech"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ocr-preloaded-zip
+          path: dist/Spasht-Portable-OCR-Windows.zip
+          # Already a zip: compressing it again only costs time.
+          compression-level: 0
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: speech-preloaded-zip
+          path: dist/Spasht-Portable-Speech-Windows.zip
+          compression-level: 0
+
   windows-gui-uia:
     name: real Windows desktop, UI Automation (what a screen reader sees)
     needs: build-installer
