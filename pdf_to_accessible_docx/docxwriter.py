@@ -48,6 +48,9 @@ def _set_run_fonts(rpr, font_name, size_pt=None, bold=None):
 
 # Word refuses more than 63 columns in a table.
 MAX_TABLE_COLUMNS = 63
+# A picture is never written wider than the text column of a Letter page with
+# one-inch margins, however wide it was on the PDF page.
+MAX_IMAGE_WIDTH_PT = 468.0
 
 
 def _set_language(rpr, lang):
@@ -177,6 +180,8 @@ def _element_text(el):
         return el[2]
     if kind == "list":
         return "\n".join(el[2])
+    if kind == "image":
+        return el[4]
     if kind == "table":
         return "\n".join(" | ".join(cell[1] for cell in row) for row in el[1])
     return ""
@@ -218,6 +223,17 @@ def _write_element(doc, el, position, elements, pending_caption, safe, font):
             if num_id is not None:
                 _apply_numpr(p, num_id)
         pending_caption = None
+    elif kind == "image":
+        # The picture itself, with alt text saying where it came from: without
+        # alt text Word's accessibility checker flags the document and a screen
+        # reader says only "graphic".
+        path, width_pt, alt = el[1], el[2], el[4]
+        paragraph = doc.add_paragraph()
+        run = paragraph.add_run()
+        shape = run.add_picture(str(path), width=Pt(min(width_pt, MAX_IMAGE_WIDTH_PT)))
+        docpr = shape._inline.docPr
+        docpr.set("descr", safe(alt))
+        docpr.set("title", safe(alt))
     elif kind == "table":
         rows = el[1]
         ncols = min(MAX_TABLE_COLUMNS, max(len(r) for r in rows))

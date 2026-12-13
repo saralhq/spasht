@@ -18,6 +18,7 @@ import html as htmlmod
 import re
 from dataclasses import dataclass, field
 
+from .images import PageImages
 from .textlayer import pdf_outline, pdf_page_lines, size_for_block
 from .util import clean_inline, has_marker, norm, numbering_depth, strip_bullet
 
@@ -119,6 +120,10 @@ class ElementSet:
     heading_levels_inferred: bool = True
     # Which signal decided the levels, for the report and for --verbose.
     heading_level_source: str = ""
+    # How many pictures were carried into the document, and where they were
+    # written while the .docx was being built.
+    images: int = 0
+    image_dir: str | None = None
 
     @property
     def levels(self):
@@ -330,8 +335,12 @@ def _heading_levels(pages, pdf_path, dpi, verbose):
     return levels, body_size_guess, merged, title_key, bool(chosen), source
 
 
-def _emit_page(pno, page, out, levels, title_key, keep_furniture):
-    """Turn one page's blocks into elements, appending them to ``out``."""
+def _emit_page(pno, page, out, levels, title_key, keep_furniture, positions=None):
+    """Turn one page's blocks into elements, appending them to ``out``.
+
+    ``positions`` collects (top y of the block, index of its first element) so a
+    picture can be written where it sits on the page instead of at the end.
+    """
     tables_html = re.findall(r"<table>.*?</table>", page.markdown or "", re.S | re.I)
     table_i = 0
     list_buffer = {"fmt": None, "items": [], "token": None}
@@ -353,6 +362,10 @@ def _emit_page(pno, page, out, levels, title_key, keep_furniture):
 
     for bno, block in enumerate(page.blocks):
         label = block["label"]
+        if positions is not None:
+            bbox = block.get("bbox") or ()
+            positions.append((float(bbox[1]) if len(bbox) >= 2 else None,
+                              len(out.elements)))
         text = block["text"] or ""
         if label in SKIP_LABELS and not keep_furniture:
             out.furniture_dropped += 1
@@ -465,12 +478,33 @@ def _page_text_elements(page, out):
     return elements
 
 
-def build_elements(pages, pdf_path, *, dpi=200, keep_furniture=False, verbose=False):
+def _insert_images(out, page_start, positions, pictures, dpi, page_h_pt, page_no):
+    """Write a page's pictures between the blocks they sit between.
+
+    The pictures arrive top first; they are inserted bottom first so that the
+    element indexes of the ones above them stay correct.
+    """
+    count = 0
+    for path, width_pt, height_pt, top_pt, _left in reversed(pictures):
+        count += 1
+        top_px = (page_h_pt - top_pt) * dpi / 72.0 if page_h_pt else None
+        at = page_start
+        for y, element_index in positions:
+            if top_px is None or y is None or y <= top_px:
+                at = element_index + 1
+        alt = "Picture from page %d of the PDF" % page_no
+        out.elements.insert(at, ("image", path, width_pt, height_pt, alt))
+    return count
+
+
+def build_elements(pages, pdf_path, *, dpi=200, keep_furniture=False, verbose=False,
+                   images=True):
     levels, body_size, sizes, title_key, inferred, source = _heading_levels(
         pages, pdf_path, dpi, verbose)
 
     out = ElementSet(body_size=body_size, heading_sizes=sizes,
                      heading_levels_inferred=inferred, heading_level_source=source)
+    picture_source = PageImages(pdf_path) if images else None
     for pno, page in enumerate(pages):
         if getattr(page, "source", "") == "error":
             # Indra could not read this page at all.  Saying nothing would leave
@@ -482,8 +516,9 @@ def build_elements(pages, pdf_path, *, dpi=200, keep_furniture=False, verbose=Fa
                 "here. The reader said: %s" % (pno + 1, note)))
             continue
         start = len(out.elements)
+        positions = []
         try:
-            _emit_page(pno, page, out, levels, title_key, keep_furniture)
+            _emit_page(pno, page, out, levels, title_key, keep_furniture, positions)
         except Exception:  # noqa: BLE001
             # One page that cannot be rebuilt must not take the rest of the
             # document with it.  Whatever it wrote before failing is dropped,
@@ -494,6 +529,16 @@ def build_elements(pages, pdf_path, *, dpi=200, keep_furniture=False, verbose=Fa
             # the page would vanish from the document.  Its own text is still
             # there, so it is written instead of nothing.
             out.elements.extend(_page_text_elements(page, out))
+        if picture_source is not None:
+            chars = len((getattr(page, "markdown", "") or "").strip()) + sum(
+                len(b.get("text") or "") for b in getattr(page, "blocks", None) or [])
+            pictures = picture_source.for_page(pno, chars)
+            if pictures:
+                out.images += _insert_images(out, start, positions, pictures, dpi,
+                                             picture_source.page_height(pno), pno + 1)
+    if picture_source is not None:
+        out.image_dir = str(picture_source.out_dir)
+        picture_source.close()
     _mark_captions(out.elements)
     return out
 
@@ -535,6 +580,8 @@ def elements_to_markdown(elements) -> str:
             for item in el[2]:
                 chunks.append(("- " if el[1] == "bullet" else "") + item)
             chunks.append("")
+        elif el[0] == "image":
+            chunks.append("![" + el[4] + "](" + str(el[1]) + ")\n")
         elif el[0] == "table":
             for row in el[1]:
                 chunks.append(" | ".join(c[1] for c in row))
