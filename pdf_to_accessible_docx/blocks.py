@@ -44,18 +44,71 @@ MAX_CAPTION_CHARS = 200
 CONFUSED_BULLETS = set("DdeEoO\u00a9\u00ae*\u2022\u25cf\u25aa-\u2013\u2014vV")
 
 
+# Word refuses more than 63 columns, so no single cell can span more than that.
+_MAX_SPAN = 63
+_SPAN_ATTR = r'%s\s*=\s*"?\s*(\d+)'
+
+
+def _span(attrs, name):
+    m = re.search(_SPAN_ATTR % name, attrs or "", re.I)
+    if not m:
+        return 1
+    try:
+        return max(1, min(_MAX_SPAN, int(m.group(1))))
+    except ValueError:
+        return 1
+
+
 def parse_html_table(table_html):
-    """[[(is_header, text), ...], ...] from Indra's <table> HTML."""
+    """[[(is_header, text), ...], ...] from Indra's <table> HTML.
+
+    A cell that spans columns or rows is laid out over the grid it covers, so
+    every row of the table has the same columns and each cell's text stays under
+    its own heading.  Counting a colspan="2" cell as one cell shifted every cell
+    after it one column to the left, which turned a worksheet's sub-questions
+    and a matching exercise's two halves into the wrong columns.
+    """
     rows = []
+    # column index -> [rows still to fill, is_header, text], for rowspan cells.
+    pending = {}
     for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", table_html, re.S | re.I):
         cells = []
         for m in re.finditer(r"<t([hd])([^>]*)>(.*?)</t\1>", tr, re.S | re.I):
             txt = re.sub(r"<[^>]+>", " ", m.group(3))
             txt = htmlmod.unescape(txt)
             txt = re.sub(r"\s*\n\s*", " ", txt)
-            cells.append((m.group(1).lower() == "h", clean_inline(txt)))
-        if cells:
-            rows.append(cells)
+            cells.append((m.group(1).lower() == "h", clean_inline(txt),
+                          _span(m.group(2), "colspan"), _span(m.group(2), "rowspan")))
+        if not cells and not pending:
+            continue
+        row = []
+        col = 0
+        queue = list(cells)
+
+        def take_pending(column):
+            left, is_header, text = pending[column]
+            row.append((is_header, text))
+            if left <= 1:
+                del pending[column]
+            else:
+                pending[column] = [left - 1, is_header, text]
+
+        while queue or col in pending:
+            if col in pending:
+                take_pending(col)
+                col += 1
+                continue
+            is_header, text, colspan, rowspan = queue.pop(0)
+            for k in range(colspan):
+                row.append((is_header, text if k == 0 else ""))
+                if rowspan > 1:
+                    pending[col + k] = [rowspan - 1, is_header, text if k == 0 else ""]
+            col += colspan
+        while col in pending:
+            take_pending(col)
+            col += 1
+        if row:
+            rows.append(row)
     return rows
 
 
