@@ -164,6 +164,90 @@ def _set_document_language(doc, lang):
     _set_language(rpr, lang)
 
 
+def _element_text(el):
+    """Everything an element holds, as one plain string.
+
+    Used when an element cannot be written as what it is: the words still reach
+    the reader even when the structure cannot be built.
+    """
+    kind = el[0]
+    if kind in ("title", "para", "note", "caption"):
+        return el[-1]
+    if kind == "heading":
+        return el[2]
+    if kind == "list":
+        return "\n".join(el[2])
+    if kind == "table":
+        return "\n".join(" | ".join(cell[1] for cell in row) for row in el[1])
+    return ""
+
+
+def _write_element(doc, el, position, elements, pending_caption, safe, font):
+    """Write one element and return the caption still waiting for its table."""
+    kind = el[0]
+    if kind == "title":
+        doc.add_paragraph(safe(el[1]), style="Title")
+        pending_caption = None
+    elif kind == "heading":
+        doc.add_heading(safe(el[2]), level=el[1])
+        pending_caption = None
+    elif kind == "para":
+        doc.add_paragraph(safe(el[1]))
+        pending_caption = None
+    elif kind == "note":
+        note = doc.add_paragraph()
+        note.add_run(safe(el[1])).italic = True
+        pending_caption = None
+    elif kind == "caption":
+        p = doc.add_paragraph()
+        p.add_run(safe(el[1])).italic = True
+        pending_caption = el[1]
+    elif kind == "list":
+        fmt, items = el[1], el[2]
+        start = 1
+        if fmt == "number":
+            m = re.match(r"^\(?(\d{1,3})[.)]", items[0]) if items else None
+            if m:
+                start = int(m.group(1))
+            items = [re.sub(r"^\(?\d{1,3}[.)]\s*", "", it) for it in items]
+        num_id = _new_numbering_id(doc, fmt, start)
+        style = "List Bullet" if fmt == "bullet" else "List Number"
+        for text in items:
+            p = doc.add_paragraph(style=style)
+            p.add_run(safe(text))
+            if num_id is not None:
+                _apply_numpr(p, num_id)
+        pending_caption = None
+    elif kind == "table":
+        rows = el[1]
+        ncols = min(MAX_TABLE_COLUMNS, max(len(r) for r in rows))
+        table = doc.add_table(rows=len(rows), cols=ncols)
+        table.style = "Table Grid"
+        for i, row in enumerate(rows):
+            for j in range(ncols):
+                cell = table.cell(i, j)
+                cell.text = ""
+                text = row[j][1] if j < len(row) else ""
+                run = cell.paragraphs[0].add_run(safe(text))
+                # A row can be shorter than the widest row: Indra writes one
+                # <td> for a cell that spans several columns, so a table with a
+                # merged header row has fewer cells in that row than below it.
+                if i == 0 and j < len(row) and row[j][0]:
+                    run.bold = True
+                _set_run_fonts(run._r.get_or_add_rPr(), font, TABLE_SIZE)
+        # A header row only when Indra really called those cells th.  Marking
+        # a data row as a header makes Word repeat it on every page and tells
+        # a screen reader those numbers are the column names.
+        if rows and all(cell[0] for cell in rows[0]):
+            _mark_header_row(table)
+        caption = pending_caption
+        if not caption and position + 1 < len(elements) and elements[position + 1][0] == "caption":
+            caption = elements[position + 1][1]
+        _set_table_caption(table, caption)
+        pending_caption = None
+        doc.add_paragraph()  # spacer so tables do not butt against text
+
+
 def build_docx(elements, out_path, title, lang="hi-IN", font="Nirmala UI"):
     """Write the .docx.  Every string is made XML-safe on the way in."""
     def safe(text):
@@ -207,68 +291,17 @@ def build_docx(elements, out_path, title, lang="hi-IN", font="Nirmala UI"):
 
     pending_caption = None
     for position, el in enumerate(elements):
-        kind = el[0]
-        if kind == "title":
-            doc.add_paragraph(safe(el[1]), style="Title")
+        try:
+            pending_caption = _write_element(doc, el, position, elements,
+                                             pending_caption, safe, font)
+        except Exception:
+            # One element that cannot be written must not cost the reader the
+            # rest of the document: the words of this one are kept as text and
+            # the next element is written as usual.
             pending_caption = None
-        elif kind == "heading":
-            doc.add_heading(safe(el[2]), level=el[1])
-            pending_caption = None
-        elif kind == "para":
-            doc.add_paragraph(safe(el[1]))
-            pending_caption = None
-        elif kind == "note":
-            note = doc.add_paragraph()
-            note.add_run(safe(el[1])).italic = True
-            pending_caption = None
-        elif kind == "caption":
-            p = doc.add_paragraph()
-            p.add_run(safe(el[1])).italic = True
-            pending_caption = el[1]
-        elif kind == "list":
-            fmt, items = el[1], el[2]
-            start = 1
-            if fmt == "number":
-                m = re.match(r"^\(?(\d{1,3})[.)]", items[0]) if items else None
-                if m:
-                    start = int(m.group(1))
-                items = [re.sub(r"^\(?\d{1,3}[.)]\s*", "", it) for it in items]
-            num_id = _new_numbering_id(doc, fmt, start)
-            style = "List Bullet" if fmt == "bullet" else "List Number"
-            for text in items:
-                p = doc.add_paragraph(style=style)
-                p.add_run(safe(text))
-                if num_id is not None:
-                    _apply_numpr(p, num_id)
-            pending_caption = None
-        elif kind == "table":
-            rows = el[1]
-            ncols = min(MAX_TABLE_COLUMNS, max(len(r) for r in rows))
-            table = doc.add_table(rows=len(rows), cols=ncols)
-            table.style = "Table Grid"
-            for i, row in enumerate(rows):
-                for j in range(ncols):
-                    cell = table.cell(i, j)
-                    cell.text = ""
-                    text = row[j][1] if j < len(row) else ""
-                    run = cell.paragraphs[0].add_run(safe(text))
-                    # A row can be shorter than the widest row: Indra writes one
-                    # <td> for a cell that spans several columns, so a table with a
-                    # merged header row has fewer cells in that row than below it.
-                    if i == 0 and j < len(row) and row[j][0]:
-                        run.bold = True
-                    _set_run_fonts(run._r.get_or_add_rPr(), font, TABLE_SIZE)
-            # A header row only when Indra really called those cells th.  Marking
-            # a data row as a header makes Word repeat it on every page and tells
-            # a screen reader those numbers are the column names.
-            if rows and all(cell[0] for cell in rows[0]):
-                _mark_header_row(table)
-            caption = pending_caption
-            if not caption and position + 1 < len(elements) and elements[position + 1][0] == "caption":
-                caption = elements[position + 1][1]
-            _set_table_caption(table, caption)
-            pending_caption = None
-            doc.add_paragraph()  # spacer so tables do not butt against text
+            text = _element_text(el)
+            if text:
+                doc.add_paragraph(safe(text))
 
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)

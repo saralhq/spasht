@@ -225,8 +225,8 @@ def _heading_levels(pages, pdf_path, dpi, verbose):
     # a heading stands out by being taller than this.
     body_heights = []
     for page in pages:
-        for block in page.blocks:
-            if block["label"] in ("Text", "List-Group") and len(block.get("text") or "") >= 20:
+        for block in getattr(page, "blocks", None) or []:
+            if block.get("label") in ("Text", "List-Group") and len(block.get("text") or "") >= 20:
                 height = _block_line_height(block)
                 if height:
                     body_heights.append(height)
@@ -242,9 +242,9 @@ def _heading_levels(pages, pdf_path, dpi, verbose):
             lines, page_h = pdf_page_lines(pdf_path, pno)
         except Exception:
             lines, page_h = [], 0.0
-        for bno, block in enumerate(page.blocks):
-            label = block["label"]
-            size = (size_for_block(block["text"], lines, block.get("bbox"), page_h, dpi)
+        for bno, block in enumerate(getattr(page, "blocks", None) or []):
+            label = block.get("label")
+            size = (size_for_block(block.get("text") or "", lines, block.get("bbox"), page_h, dpi)
                     if lines else None)
             if size:
                 measured_is_size = True
@@ -330,6 +330,141 @@ def _heading_levels(pages, pdf_path, dpi, verbose):
     return levels, body_size_guess, merged, title_key, bool(chosen), source
 
 
+def _emit_page(pno, page, out, levels, title_key, keep_furniture):
+    """Turn one page's blocks into elements, appending them to ``out``."""
+    tables_html = re.findall(r"<table>.*?</table>", page.markdown or "", re.S | re.I)
+    table_i = 0
+    list_buffer = {"fmt": None, "items": [], "token": None}
+
+    def flush_list():
+        if list_buffer["items"]:
+            out.elements.append(("list", list_buffer["fmt"], list_buffer["items"]))
+            list_buffer["items"] = []
+            list_buffer["fmt"] = None
+            list_buffer["token"] = None
+
+    def add_list(fmt, items, token=None):
+        if list_buffer["fmt"] and list_buffer["fmt"] != fmt:
+            flush_list()
+        list_buffer["fmt"] = fmt
+        if token:
+            list_buffer["token"] = token
+        list_buffer["items"].extend(items)
+
+    for bno, block in enumerate(page.blocks):
+        label = block["label"]
+        text = block["text"] or ""
+        if label in SKIP_LABELS and not keep_furniture:
+            out.furniture_dropped += 1
+            continue
+        raw_lines = [clean_inline(l) for l in text.split("\n") if l.strip()]
+
+        # A block the level pass promoted from List-Group to a heading is a
+        # heading here too, or it would be given a level and then written
+        # out as a list item.
+        if label == "Section-Header" or (pno, bno) in levels:
+            flush_list()
+            clean = clean_inline(text.replace("\n", " "))
+            if not clean:
+                continue
+            if title_key and (pno, bno) == title_key:
+                out.elements.append(("title", clean))
+                out.title = clean
+                continue
+            lv = levels.get((pno, bno), 1)
+            out.elements.append(("heading", lv, clean))
+            out.headings_seen.append((lv, clean))
+        elif label == "List-Group":
+            found = split_list_block(raw_lines)
+            if found[0] is None:
+                # No bullet or number anywhere: justified prose that Indra
+                # grouped as a list.  Keep it a paragraph instead.
+                flush_list()
+                para = clean_inline(" ".join(raw_lines))
+                if para:
+                    out.elements.append(("para", para))
+                continue
+            add_list(*found)
+        elif label == "Table":
+            flush_list()
+            if table_i < len(tables_html):
+                rows = parse_html_table(tables_html[table_i])
+                table_i += 1
+                if rows:
+                    out.elements.append(("table", rows))
+        elif label == "Caption":
+            flush_list()
+            out.elements.append(("caption", clean_inline(text.replace("\n", " "))))
+        else:  # Text, Footnote, Table-Of-Contents, Form, anything else
+            found = split_list_block(raw_lines) if len(raw_lines) > 1 else (None, [], None)
+            if found[0] is None and len(raw_lines) == 1 and list_buffer["token"]:
+                # One more bullet read as the same look-alike character:
+                # it belongs to the list that is still open.
+                line = raw_lines[0]
+                token = list_buffer["token"]
+                if line.startswith(token + " "):
+                    found = ("bullet", [line[len(token):].strip()], None)
+            if found[0] is not None:
+                add_list(*found)
+                continue
+            flush_list()
+            para = clean_inline(" ".join(text.split("\n")))
+            if para:
+                out.elements.append(("para", para))
+    flush_list()
+
+
+_MD_HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
+_MD_TABLE = re.compile(r"<table>.*?</table>", re.S | re.I)
+
+
+def _markdown_elements(text):
+    """Elements from the reader's own markdown, for a page with no blocks."""
+    elements = []
+
+    def lines(chunk):
+        for raw in chunk.splitlines():
+            line = raw.strip()
+            if not line:
+                continue
+            m = _MD_HEADING.match(line)
+            if m:
+                heading = clean_inline(m.group(2))
+                if heading:
+                    elements.append(("heading", min(3, len(m.group(1))), heading))
+                continue
+            clean = clean_inline(re.sub(r"^[-*]\s+", "", line))
+            if clean:
+                elements.append(("para", clean))
+
+    pos = 0
+    for m in _MD_TABLE.finditer(text):
+        lines(text[pos:m.start()])
+        rows = parse_html_table(m.group(0))
+        if rows:
+            elements.append(("table", rows))
+        pos = m.end()
+    lines(text[pos:])
+    return elements
+
+
+def _page_text_elements(page, out):
+    """What a page still gives when its blocks gave nothing at all.
+
+    A page the layout pass hands back with no blocks is not an empty page.  The
+    reader still has its markdown, and a single coloured line, a lone table or a
+    page of plain paragraphs can end up there with no block at all.  Taking the
+    page's silence for emptiness is what lost two whole pages of a 232-page book.
+    """
+    elements = _markdown_elements(getattr(page, "markdown", "") or "")
+    for el in elements:
+        if el[0] == "heading":
+            out.headings_seen.append((el[1], el[2]))
+        elif el[0] == "title":
+            out.title = el[1]
+    return elements
+
+
 def build_elements(pages, pdf_path, *, dpi=200, keep_furniture=False, verbose=False):
     levels, body_size, sizes, title_key, inferred, source = _heading_levels(
         pages, pdf_path, dpi, verbose)
@@ -346,86 +481,15 @@ def build_elements(pages, pdf_path, *, dpi=200, keep_furniture=False, verbose=Fa
                 "Page %d of this PDF could not be read, so its text is missing "
                 "here. The reader said: %s" % (pno + 1, note)))
             continue
-        tables_html = re.findall(r"<table>.*?</table>", page.markdown or "", re.S | re.I)
-        table_i = 0
-        list_buffer = {"fmt": None, "items": [], "token": None}
-
-        def flush_list():
-            if list_buffer["items"]:
-                out.elements.append(("list", list_buffer["fmt"], list_buffer["items"]))
-                list_buffer["items"] = []
-                list_buffer["fmt"] = None
-                list_buffer["token"] = None
-
-        def add_list(fmt, items, token=None):
-            if list_buffer["fmt"] and list_buffer["fmt"] != fmt:
-                flush_list()
-            list_buffer["fmt"] = fmt
-            if token:
-                list_buffer["token"] = token
-            list_buffer["items"].extend(items)
-
-        for bno, block in enumerate(page.blocks):
-            label = block["label"]
-            text = block["text"] or ""
-            if label in SKIP_LABELS and not keep_furniture:
-                out.furniture_dropped += 1
-                continue
-            raw_lines = [clean_inline(l) for l in text.split("\n") if l.strip()]
-
-            # A block the level pass promoted from List-Group to a heading is a
-            # heading here too, or it would be given a level and then written
-            # out as a list item.
-            if label == "Section-Header" or (pno, bno) in levels:
-                flush_list()
-                clean = clean_inline(text.replace("\n", " "))
-                if not clean:
-                    continue
-                if title_key and (pno, bno) == title_key:
-                    out.elements.append(("title", clean))
-                    out.title = clean
-                    continue
-                lv = levels.get((pno, bno), 1)
-                out.elements.append(("heading", lv, clean))
-                out.headings_seen.append((lv, clean))
-            elif label == "List-Group":
-                found = split_list_block(raw_lines)
-                if found[0] is None:
-                    # No bullet or number anywhere: justified prose that Indra
-                    # grouped as a list.  Keep it a paragraph instead.
-                    flush_list()
-                    para = clean_inline(" ".join(raw_lines))
-                    if para:
-                        out.elements.append(("para", para))
-                    continue
-                add_list(*found)
-            elif label == "Table":
-                flush_list()
-                if table_i < len(tables_html):
-                    rows = parse_html_table(tables_html[table_i])
-                    table_i += 1
-                    if rows:
-                        out.elements.append(("table", rows))
-            elif label == "Caption":
-                flush_list()
-                out.elements.append(("caption", clean_inline(text.replace("\n", " "))))
-            else:  # Text, Footnote, Table-Of-Contents, Form, anything else
-                found = split_list_block(raw_lines) if len(raw_lines) > 1 else (None, [], None)
-                if found[0] is None and len(raw_lines) == 1 and list_buffer["token"]:
-                    # One more bullet read as the same look-alike character:
-                    # it belongs to the list that is still open.
-                    line = raw_lines[0]
-                    token = list_buffer["token"]
-                    if line.startswith(token + " "):
-                        found = ("bullet", [line[len(token):].strip()], None)
-                if found[0] is not None:
-                    add_list(*found)
-                    continue
-                flush_list()
-                para = clean_inline(" ".join(text.split("\n")))
-                if para:
-                    out.elements.append(("para", para))
-        flush_list()
+        start = len(out.elements)
+        try:
+            _emit_page(pno, page, out, levels, title_key, keep_furniture)
+        except Exception:  # noqa: BLE001
+            # One page that cannot be rebuilt must not take the rest of the
+            # document with it.  Whatever it wrote before failing is dropped,
+            # and the page's own text is kept in its place.
+            del out.elements[start:]
+            out.elements.extend(_page_text_elements(page, out))
     _mark_captions(out.elements)
     return out
 
