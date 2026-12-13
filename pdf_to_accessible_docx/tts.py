@@ -62,7 +62,11 @@ def model_installed() -> bool:
     try:
         from supertonic.loader import has_all_onnx_modules
 
-        if not has_all_onnx_modules(folder / "onnx"):
+        # The model folder, not its onnx folder: the library's own list of
+        # files already begins with "onnx/", so handing it the onnx folder
+        # makes it look for onnx/onnx/duration_predictor.onnx and a complete
+        # model reads as missing.
+        if not has_all_onnx_modules(folder):
             return False
         return (folder / "onnx" / "tts.json").exists() and any(
             (folder / "voice_styles").glob("*.json"))
