@@ -136,12 +136,6 @@ SETTINGS = (
         key="check_updates", category="UI-related", label="Check for updates at startup",
         description="Whether the app looks for a new version when it opens.",
         kind="flag", default=True),
-    Setting(
-        key="speak_status", category="UI-related",
-        label="Speak status without a screen reader",
-        description="Whether the app speaks short status messages itself. It never "
-                    "speaks when a screen reader is running.",
-        kind="flag", default=True),
 
     # -- Output ------------------------------------------------------------
     Setting(
