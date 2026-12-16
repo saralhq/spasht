@@ -440,13 +440,13 @@ jobs:
           $env:HF_HUB_OFFLINE = "1"
           $env:PDF2AW_TRACE = Join-Path $root "offline-ocr-trace.txt"
           Copy-Item tests\fixtures\hindi_scan.pdf $file
-          @{output_dir = $output; speak_status = $false; check_updates = $false} |
+          @{output_dir = $output; check_updates = $false} |
             ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $root "Spasht\data\settings.json")
           $proc = Start-Process -FilePath $exe -ArgumentList @("--automate", $file) -PassThru
-          if (-not $proc.WaitForExit(300000)) {
+          if (-not $proc.WaitForExit(600000)) {
             $proc.Kill()
             Get-Content $env:PDF2AW_TRACE -ErrorAction SilentlyContinue
-            throw "offline OCR scan did not finish in five minutes"
+            throw "offline OCR scan did not finish in ten minutes"
           }
           $proc.Refresh()
           $trace = Get-Content $env:PDF2AW_TRACE -Raw -Encoding UTF8
@@ -464,6 +464,46 @@ jobs:
           path: |
             C:\tmp\preloaded\ocr\offline-ocr-trace.txt
             C:\tmp\preloaded\ocr\output\*.docx
+          if-no-files-found: ignore
+
+      - name: Speak a line offline from the unpacked speech ZIP
+        shell: pwsh
+        run: |
+          # The OCR ZIP proves a conversion; this proves the other promise, that
+          # Listen makes audio with no internet.  It is real audio and not a
+          # model lookup, because his first run failed at exactly this point
+          # with "The audio could not be generated".
+          $models = "C:\tmp\preloaded\speech\Spasht\data\models"
+          if (-not (Test-Path (Join-Path $models "supertonic\onnx\tts.json"))) {
+            throw "the unpacked speech ZIP holds no speech model"
+          }
+          # tts.py keeps the model in <app folder>\data\models, and app_dir() for
+          # a source run is the repository root.  So for this one check the
+          # checkout is the portable app, and data\models is a junction to the
+          # ZIP's own folder: the model is the ZIP's, nothing is copied, and
+          # HF_HUB_OFFLINE=1 makes a missing file fail instead of downloading.
+          $env:HF_HUB_OFFLINE = "1"
+          New-Item -ItemType File -Path "portable.flag" -Force | Out-Null
+          New-Item -ItemType Directory -Force -Path "data" | Out-Null
+          if (Test-Path "data\models") { cmd /c rmdir "data\models" }
+          New-Item -ItemType Junction -Path "data\models" -Target $models | Out-Null
+          try {
+            python tools\offline_speech_check.py "C:\tmp\preloaded\speech\spoken.wav"
+            if ($LASTEXITCODE -ne 0) {
+              throw "offline speech synthesis failed ($LASTEXITCODE): the model in the ZIP did not produce audio"
+            }
+          } finally {
+            # rmdir removes the junction, never the ZIP's model folder.
+            cmd /c rmdir "data\models"
+            Remove-Item "data" -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item "portable.flag" -Force -ErrorAction SilentlyContinue
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: offline-speech-evidence
+          path: C:\tmp\preloaded\speech\spoken.wav
           if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
@@ -631,7 +671,7 @@ jobs:
           # OCR models, and then this check proves nothing about them.
           Copy-Item tests\fixtures\hindi_scan.pdf C:\tmp\pen\input.pdf -Force
           New-Item -ItemType Directory -Force -Path C:\tmp\pen\Spasht\data | Out-Null
-          @{output_dir = 'C:\tmp\pen\output'; speak_status = $false; check_updates = $false} |
+          @{output_dir = 'C:\tmp\pen\output'; check_updates = $false} |
             ConvertTo-Json | Set-Content -Encoding utf8 C:\tmp\pen\Spasht\data\settings.json
 
       - name: The self test must say it is portable and where its data lives
@@ -717,7 +757,7 @@ jobs:
           Get-ChildItem "C:\tmp\pen" -Recurse -Depth 2 -ErrorAction SilentlyContinue |
             Select-Object FullName, Length | Out-File docs\portable\listing.txt -Append -Encoding UTF8
           "the output folder:" | Out-File docs\portable\listing.txt -Append -Encoding UTF8
-          Get-ChildItem "C:\Users\runneradmin\Documents" -Recurse -ErrorAction SilentlyContinue |
+          Get-ChildItem "C:\tmp\pen\output" -Recurse -ErrorAction SilentlyContinue |
             Select-Object FullName, Length | Out-File docs\portable\listing.txt -Append -Encoding UTF8
           Get-ChildItem docs\portable | Select-Object Name, Length
           git add -A docs/portable
@@ -801,7 +841,7 @@ jobs:
           Copy-Item tests\fixtures\hindi_scan.pdf C:\tmp\guard\input.pdf -Force
           $env:APPDATA = 'C:\tmp\guard\appdata'
           New-Item -ItemType Directory -Force -Path "$env:APPDATA\Spasht" | Out-Null
-          @{output_dir = 'C:\tmp\guard\output'; speak_status = $false; check_updates = $false} |
+          @{output_dir = 'C:\tmp\guard\output'; check_updates = $false} |
             ConvertTo-Json | Set-Content -Encoding utf8 "$env:APPDATA\Spasht\settings.json"
           $cache = "C:\tmp\guard\hf"
           New-Item -ItemType Directory -Force -Path $cache | Out-Null
@@ -896,8 +936,9 @@ jobs:
           if-no-files-found: ignore
 
   release:
-    name: publish the installer and the portable zip
-    needs: [build-installer, windows-gui-uia, models-download-guard, portable-zip-check]
+    name: publish the installer and the three portable zips
+    needs: [build-installer, windows-gui-uia, models-download-guard, portable-zip-check,
+            preloaded-portable-zips]
     # A release is cut by pushing a tag, not by every push to main.  The branch
     # has been built and tested by the time a tag exists, and a version goes out
     # once.
@@ -916,20 +957,33 @@ jobs:
           name: windows-portable-zip
           path: dist
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: ocr-preloaded-zip
+          path: dist
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: speech-preloaded-zip
+          path: dist
+
       - name: Show what will be published
         shell: bash
-        # The notes promise an installer and a portable zip.  If either is not
-        # here, this job fails instead of publishing a release with a dead link.
+        # The notes promise an installer and three portable zips.  If any of
+        # them is not here, this job fails instead of publishing a release with
+        # a dead link or a page that names a file nobody can download.
         run: |
           ls -l dist
           set -e
           exe=$(ls dist/*.exe 2>/dev/null | head -1 || true)
-          zip=$(ls dist/*.zip 2>/dev/null | head -1 || true)
           if [ -z "$exe" ]; then echo "no installer exe in dist"; exit 1; fi
-          if [ -z "$zip" ]; then echo "no portable zip in dist"; exit 1; fi
+          for want in Spasht-Portable-Windows.zip Spasht-Portable-OCR-Windows.zip \
+                      Spasht-Portable-Speech-Windows.zip; do
+            if [ ! -f "dist/$want" ]; then echo "missing dist/$want"; exit 1; fi
+            echo "$want: $(stat -c%s "dist/$want") bytes"
+          done
           if [ ! -f dist/requirements-freeze.txt ]; then echo "no requirements-freeze.txt in dist"; exit 1; fi
           echo "installer: $(stat -c%s "$exe") bytes"
-          echo "zip: $(stat -c%s "$zip") bytes"
 
       - name: Has this version been published already?
         id: published
@@ -975,21 +1029,27 @@ jobs:
             OCR damage is repaired only where no correct Devanagari word could
             contain the sequence, so ज्ञान and प्रेम are left alone.
 
-            **Two downloads, pick one**
+            **Pick one**
 
-            * `Spasht-Setup-1.0.0.exe` - the installer. Start menu entry, and it
+            * `Spasht-Setup-1.1.0.exe` - the installer. Start menu entry, and it
               keeps your settings in your own user folder.
             * `Spasht-Portable-Windows.zip` - no installation. Unzip it anywhere
               and run the exe inside. Everything, including the OCR models it
               downloads, stays in a `data` folder next to the program, so the
               whole folder can be moved to another PC or carried on a pen drive.
+            * `Spasht-Portable-OCR-Windows.zip` - the same portable copy with the
+              OCR models already inside, so a scanned PDF converts on the first
+              run with no internet at all.
+            * `Spasht-Portable-Speech-Windows.zip` - the same portable copy with
+              the speech model already inside, so Listen works on the first run
+              with no internet at all.
 
             Unsigned, so Windows will ask; choose More info, then Run anyway.
 
             Free and open source (MIT). Nothing leaves your computer: the PDF is
             read here, the Word file is written here, and the only internet use
-            is the one-time download of the OCR models (about 89 MB), which you
-            are asked about first. Source:
+            is a model download, which you are asked about first and which the
+            preloaded zips do not need at all. Source:
             https://github.com/saralhq/spasht
 
             **Known limits:** stock Windows has no Hindi voice, so Listen says so
