@@ -62,10 +62,15 @@ The path is worked out from where the exe really sits, not from the current work
 ## How to use it
 
 1. Run the installer, or run `Spasht.exe` in the portable folder.
-2. The first time, the app asks whether to download the OCR models (about 89 MB). Choose **Download now**. This happens once; after it, no internet is needed. **Not now** is a real answer, and the Convert menu can fetch them later.
-3. Press **Add PDF files** (`Ctrl+O`) and choose your PDFs.
+2. The home page says in its status line which models are missing. There is no
+   first-run popup: press **Download Models** (`Alt+3`) when you want them. The
+   OCR models are about 89 MB and the speech model about 400 MB, each downloaded
+   once, and after that no internet is needed.
+3. Press **Convert PDF**, then **Open a PDF to convert** (`Ctrl+O`).
 4. Press **Convert** (`Ctrl+Enter`). Progress is spoken and shown, step by step.
-5. Press **Listen** (`Ctrl+L`) to hear the document, or **Save audio** (`Ctrl+S`) to write it to a WAV file.
+5. Press **Listen** (`Ctrl+L`) to open the document's text in **Text to voice**,
+   where **Generate** (`Ctrl+Enter`) speaks it and a second **Generate** saves it
+   as an MP3.
 
 The window is laid out to be read rather than looked at. Focus opens on a label that says how to drive the window. Every button has its shortcut in its name, so it is announced as `Convert Tab Ctrl+Enter`. The chosen files are one flat list, read one per line. Progress is a list of steps such as "Read page 4 of 20", so any part of it can be re-read, and each change is also written to the status line and spoken.
 
@@ -89,12 +94,20 @@ No network call is made during a conversion. The only network use the app ever m
 
 ### Speech
 
-The default engine is the one already in Windows (SAPI). Nothing is downloaded for it and nothing is redistributed. The app lists the voices it finds, matches them by language rather than by name, and when there is no Hindi voice it says so plainly instead of reading Hindi in an English voice.
+There is one speech engine: [Supertonic 3](https://huggingface.co/Supertone/supertonic-3),
+running on ONNX Runtime on this machine. It is one model that speaks 31
+languages, and the voice is chosen separately from the language, so the same
+voice speaks whichever language you pick.
 
-Optional engines are not bundled, and both are offline:
+The model is about 400 MB and is downloaded once, from the Download Models
+page, into the app's own folder. It is not in the installer, so the installer
+stays small. After that, speech needs no network at all.
 
-- **Phonon** (`phonon-40m-hi`): good Hindi, CPU, small. Its weights are CC BY-NC 4.0 (non-commercial) and gated on Hugging Face, so the app cannot fetch them itself. Install `ptts`, download the model under your own Hugging Face account, and point `PHONON_MODEL_DIR` at the folder.
-- **Piper** Hindi voices: also non-commercial, not bundled for the same reason.
+Long text is made one piece at a time and appended to a single file as it goes,
+so a whole textbook is never held in memory and never in one pass: the first
+audio is heard in seconds, and stopping stops within a piece. **Save to MP3**
+writes a compressed file, because a book read aloud is about a gigabyte as a
+WAV.
 
 ## What is tested
 
@@ -110,7 +123,7 @@ A release is published only when all of those pass.
 
 ## Known limits
 
-- Windows does not ship with a Hindi voice, so **Listen** says so, in Hindi and English, instead of reading Hindi in an English voice. Adding Hindi under Settings, Time and language, Language and region gives it one.
+- **Listen** brings its own Hindi voice, so it reads Hindi with nothing added to Windows. A screen reader reading the Word file aloud needs a voice of its own, and Windows ships without a Hindi one: add Hindi under Settings, Time and language, Language and region if you want Hindi read aloud by NVDA or Narrator.
 - Tables with merged cells or multi-level headers can lose their structure when the page is read.
 - A page the OCR engine cannot read is not lost: the document marks where it was and the summary says how many pages are missing, but that page's text is not in the Word file.
 - Headings are only as good as the evidence in the PDF. A document with no bookmarks, no numbering and uniform type sizes comes out with flat headings, which is honest but not a hierarchy.

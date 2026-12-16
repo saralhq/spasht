@@ -3,7 +3,7 @@
 ; Then:                 ISCC.exe packaging/installer.iss
 
 #define MyAppName "Spasht"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "Abhishek Kumawat"
 #define MyAppURL "https://github.com/saralhq/spasht"
 #define MyAppExeName "Spasht.exe"

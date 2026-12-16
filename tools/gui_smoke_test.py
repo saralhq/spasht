@@ -8,12 +8,15 @@ prints.
 
 Two launches, each with a hard deadline:
 
-1. **no OCR models**: the first-run dialog must appear, and "Not now" must be a
-   real button that leaves the app usable instead of a hang.
-2. **models in place**: F1 opens the help, Ctrl+O opens the file dialog, a PDF
-   gets added, Ctrl+Enter converts it while the live status changes, and every
-   button is enabled, visible, keyboard focusable, and carries its own shortcut
-   in its accessible name.
+1. **no models at all**: the home page opens by itself, with one line on the
+   status line naming what is missing.  There is no first-run question to
+   dismiss.  The Download Models page lists its three rows, and the last one
+   says something without doing anything.
+2. **the OCR models in place**: the home page's three buttons, the Convert PDF
+   page (Ctrl+O, a real file, Ctrl+Enter, a live step list, a finished
+   conversion), F1's shortcut page, the Settings window with its four
+   categories, and the Text to voice page, where Generate with no speech model
+   says so on the page and keeps the typed text.
 
 Before the first launch the exe is asked to describe itself (``--selftest``), so
 a packaged app that cannot start at all says so in one line instead of looking
@@ -47,18 +50,31 @@ WINDOW_TITLE = "Spasht"
 LAUNCH_DEADLINE = 120          # seconds: a whole launch, hard stop
 CONVERT_DEADLINE = 180         # seconds: a real OCR conversion, one page
 
-# Every button on the main window, and the shortcut its accessible name must
-# carry.  The label and the key are one string on purpose: a screen reader reads
-# the key out as part of the button.
-EXPECTED_BUTTONS = (
-    ("Add PDF files", "Ctrl+O"),
-    ("Remove selected", "Delete"),
+# The buttons each page has, and the shortcut each one carries in its own
+# accessible name.  The label and the key are one string on purpose: a screen
+# reader reads the key out as part of the button.
+HOME_BUTTONS = (
+    ("Convert PDF", "Alt+1"),
+    ("Convert your text into natural voice", "Alt+2"),
+    ("Download Models", "Alt+3"),
+)
+CONVERT_BUTTONS_EMPTY = (
+    ("Open a PDF to convert", "Ctrl+O"),
+    ("Multiple PDF select", "Ctrl+Shift+O"),
+)
+# Once one PDF is chosen the first button takes its name and the multiple-file
+# button is disabled on purpose, so the enabled set is this one.
+CONVERT_BUTTONS_SINGLE = (
+    ("Selected PDF", "Ctrl+O"),
     ("Convert", "Ctrl+Enter"),
     ("Listen", "Ctrl+L"),
-    ("Save audio", "Ctrl+S"),
-    ("Open output folder", "Ctrl+Shift+O"),
-    ("Change", "Ctrl+D"),
+    ("Back", "Escape"),
 )
+TTS_BUTTONS = (
+    ("Generate", "Ctrl+Enter"),
+    ("Back", "Escape"),
+)
+CATEGORIES = ("OCR settings", "TTS", "UI-related", "Output")
 
 
 class Failed(AssertionError):
@@ -198,6 +214,7 @@ class Session:
         self.watchdog = Watchdog(self.process, deadline, label)
         self.desktop = Desktop(backend="uia")
         self.window = None
+        self.main_hwnd = 0
         self._connect()
 
     # ------------------------------------------------------------- plumbing
@@ -223,6 +240,7 @@ class Session:
                 raise Failed("could not list this process's windows: %s" % exc)
             match = next((row for row in seen if WINDOW_TITLE in (row["title"] or "")), None)
             if match is not None:
+                self.main_hwnd = match["hwnd"]
                 self.window = self.desktop.window(handle=match["hwnd"])
                 self.record("the window appears with the title a screen reader announces",
                             WINDOW_TITLE, "%r (hwnd %d)" % (match["title"], match["hwnd"]))
@@ -414,16 +432,17 @@ class Session:
 
 
 # --------------------------------------------------------------------- checks
-def check_buttons(session):
-    """Every button: named, enabled, focusable, and carrying its shortcut."""
+def check_buttons(session, expected=HOME_BUTTONS, minimum=None):
+    """Every button on this page: named, enabled, focusable, with its shortcut."""
     window = session.window
     found = session.buttons(window)
     names = [(b.window_text() or "") for b in found]
     print("  buttons found: %r" % names, flush=True)
-    session.assert_that("the window exposes real buttons", "at least 7",
-                        len(found) >= 7, "%d buttons" % len(found))
+    minimum = len(expected) if minimum is None else minimum
+    session.assert_that("the page exposes real buttons", "at least %d" % minimum,
+                        len(found) >= minimum, "%d buttons" % len(found))
 
-    for label, shortcut in EXPECTED_BUTTONS:
+    for label, shortcut in expected:
         match = None
         for name, button in zip(names, found):
             flat = " ".join(name.replace("&", "").split()).lower()
@@ -441,8 +460,6 @@ def check_buttons(session):
         for candidate in (match, None):
             try:
                 if candidate is None:
-                    # Ask the same question of an element looked up afresh: a
-                    # wrapper from earlier can go stale once a dialog closes.
                     candidate = session.window.child_window(
                         title=match.window_text(), control_type="Button")
                 focusable = bool(candidate.element.CurrentIsKeyboardFocusable)
@@ -452,9 +469,6 @@ def check_buttons(session):
                 focusable = None
                 why = "%s" % exc
         if focusable is None:
-            # Some sessions will not answer this one question.  The keyboard walk
-            # below is the stronger proof, so record what was answered and let it
-            # decide.
             session.record("%r is enabled and visible (this desktop will not say "
                            "whether it takes the keyboard)" % label,
                            "enabled, visible",
@@ -469,8 +483,8 @@ def check_buttons(session):
     return names
 
 
-def walk_with_tab(session):
-    """Tab through the window and record what the focus lands on."""
+def walk_with_tab(session, expected=HOME_BUTTONS, presses=26):
+    """Tab through the page and record what the focus lands on."""
     window = session.window
     problem = session.focus(window)
     if problem is not None:
@@ -478,90 +492,169 @@ def walk_with_tab(session):
               flush=True)
         return []
     seen = []
-    for _ in range(24):
+    for _ in range(presses):
         window.type_keys("{TAB}", pause=0.05)
         time.sleep(0.12)
         for name in session.focused():
             if name and name not in seen:
                 seen.append(name)
     print("  focus visited: %r" % seen, flush=True)
-    hits = [label for label, _ in EXPECTED_BUTTONS
+    hits = [label for label, _ in expected
             if any(label.lower() in " ".join(name.split()).lower() for name in seen)]
     if not seen:
-        session.record("the keyboard walks the buttons", "the tab key reaches them",
+        session.record("the keyboard walks the page", "the tab key reaches its controls",
                        "this desktop reported no keyboard focus at all", ok=False)
         return seen
-    session.record("the tab key walks the buttons", "every button reachable",
+    session.record("the tab key walks the page", "every button reachable",
                    "%d of %d buttons reached: %s"
-                   % (len(hits), len(EXPECTED_BUTTONS), ", ".join(hits)),
-                   ok=len(hits) >= len(EXPECTED_BUTTONS) - 1)
+                   % (len(hits), len(expected), ", ".join(hits)),
+                   ok=len(hits) >= len(expected) - 1)
     return seen
 
 
-# --------------------------------------------------------------------- phases
-def phase_first_run(session):
-    """The first-run dialog, with no models on this machine."""
-    dialog = session.wait_for_window("OCR models", timeout=45)
-    session.dump(dialog, "first-run-dialog")
-    names = [(b.window_text() or "") for b in session.buttons(dialog)]
-    print("  first-run buttons: %r" % names, flush=True)
-    session.assert_that("the first-run dialog offers a way to decline",
-                        "a Not now button", any("not now" in n.lower() for n in names),
-                        names)
-    session.assert_that("the first-run dialog offers the download",
-                        "a Download now button",
-                        any("download now" in n.lower() for n in names), names)
+def other_windows(session):
+    """The app's visible windows other than its main one: a dialog would be here."""
+    return [row for row in session.app_windows(only_visible=True)
+            if row["hwnd"] != session.main_hwnd]
 
-    decline = next((b for b in session.buttons(dialog)
-                    if "not now" in (b.window_text() or "").lower()), None)
-    decline.invoke()
-    time.sleep(1.0)
-    said = session.wait_for_text("not downloaded", timeout=25)
-    session.record("declining the download is said out loud, not silent",
-                   "a sentence about it on the status line", said)
-    session.dump(session.window, "first-run-after-decline")
+
+def page_title(session, name, timeout=20):
+    """Wait for the window title to say which page is showing."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        session.watchdog.check()
+        try:
+            title = session.window.window_text()
+        except Exception:
+            title = ""
+        if name.lower() in (title or "").lower():
+            session.record("the window title says which page is showing", name, title)
+            return title
+        time.sleep(0.3)
+    raise Failed("the window title never said %r; it says %r"
+                 % (name, session.window.window_text()))
+
+
+# --------------------------------------------------------------------- phases
+def list_items(session, index=0, window=None):
+    """The items of the nth list on the window: rows, or categories."""
+    window = window or session.window
+    try:
+        lists = list(window.descendants(control_type="List"))
+    except Exception:
+        return []
+    if len(lists) <= index:
+        return []
+    try:
+        return [item.window_text() for item in lists[index].children(control_type="ListItem")]
+    except Exception:
+        return []
+
+
+def all_text(session, window=None):
+    """Every word UI Automation can read on the window, joined up.
+
+    A read-only text box keeps its words in its value rather than its name, so
+    both are read here; otherwise the shortcut page and the What's New page
+    would look empty to this test when they are not.
+    """
+    window = window or session.window
+    parts = []
+    try:
+        for control in window.descendants():
+            parts.append(control.window_text() or "")
+            try:
+                parts.append(control.get_value() or "")
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return " ".join(part for part in parts if part)
+
+
+def phase_no_models(session):
+    """No models on this machine: one line, no question, nothing blocked."""
+    window = session.window
+    session.dump(window, "home-no-models")
+
+    said = session.wait_for_text("not installed", timeout=45)
+    session.record("the status line names what is missing, once",
+                   "a sentence naming the missing models", said)
+    session.assert_that("the missing models are named in the status line",
+                        "Indra OCR and Supertonic 3",
+                        "indra" in said.lower() and "supertonic" in said.lower(), said)
+    session.assert_that("no first-run question blocks the window", "no dialog",
+                        not other_windows(session),
+                        window_table(other_windows(session)) or "none")
+
+    check_buttons(session, HOME_BUTTONS)
+    walk_with_tab(session, HOME_BUTTONS)
+
+    # Download Models: three rows, and the last one only says something.
+    problem = session.focus(window)
+    if problem is not None:
+        raise Failed("the desktop will not give the keyboard to the window, so Alt+3 "
+                     "cannot be pressed: %s" % problem)
+    window.type_keys("%3", pause=0.05)
+    page_title(session, "Download Models")
+    time.sleep(1.5)
+    rows = list_items(session)
+    print("  model rows: %r" % rows, flush=True)
+    session.assert_that("the page lists three rows", "three rows", len(rows) == 3, rows)
+    session.assert_that("the first row is the OCR model",
+                        "Indra OCR with its state", "Indra OCR" in " ".join(rows), rows)
+    session.assert_that("the second row is the speech model",
+                        "Supertonic 3 with its state", "Supertonic 3" in " ".join(rows), rows)
+    session.assert_that("the last row says more are coming",
+                        "More models and features coming soon",
+                        "coming soon" in " ".join(rows).lower(), rows)
+    session.dump(session.window, "download-models")
+
+    # The last row must not do anything when it is pressed.
+    try:
+        lists = list(session.window.descendants(control_type="List"))
+        lists[0].click_input()
+        lists[0].type_keys("{END}", pause=0.05)
+        time.sleep(0.3)
+        lists[0].type_keys("{ENTER}", pause=0.05)
+        time.sleep(1.2)
+    except Exception as exc:  # noqa: BLE001
+        print("  could not press Enter on the last row: %s" % exc, flush=True)
+    session.assert_that("Enter on the last row starts nothing", "no dialog and the same page",
+                        not other_windows(session) and "Download Models" in session.window.window_text(),
+                        window_table(other_windows(session)) or "no dialog")
 
 
 def phase_real_use(session, pdf_path, out_dir):
-    """F1, Ctrl+O, Ctrl+Enter, and the buttons."""
+    """Home, the Convert PDF page, F1, Settings, and the Text to voice page."""
     window = session.window
-    session.dump(window, "main-window")
+    session.dump(window, "home")
+    session.wait_for_text("Spasht home", timeout=45)
+    check_buttons(session, HOME_BUTTONS)
+    walk_with_tab(session, HOME_BUTTONS)
 
-    print("  what has the focus at startup: %r" % (session.focused()[:3],), flush=True)
-
-    # No first-run dialog here: the models are on this machine.
-    left_over = next((row for row in session.app_windows(only_visible=True)
-                      if "ocr models" in row["title"].lower()), None)
-    session.assert_that("the model dialog does not come back when the models are there",
-                        "no OCR models dialog", left_over is None,
-                        "none" if left_over is None else "it appeared again")
-
-    # F1: the shortcut list.
+    # --- the Convert PDF page -------------------------------------------------
     problem = session.focus(window)
     if problem is not None:
         raise Failed("the desktop will not give the keyboard to the window, so no "
                      "shortcut can be pressed: %s" % problem)
-    window.type_keys("{F1}", pause=0.05)
-    help_dialog = session.wait_for_window("Keyboard shortcuts", timeout=20)
-    help_text = " ".join(session.texts(help_dialog))
-    session.assert_that("F1 opens the shortcut list", "Ctrl+Enter is listed in it",
-                        "Ctrl+Enter" in help_text, help_text[:160])
-    session.dump(help_dialog, "f1-shortcut-list")
-    try:
-        ok_button = help_dialog.child_window(title_re=".*OK.*", control_type="Button")
-        ok_button.invoke()
-    except Exception:
-        help_dialog.type_keys("{ENTER}")
-    time.sleep(0.8)
+    window.type_keys("%1", pause=0.05)
+    page_title(session, "Convert PDF")
+    session.wait_for_text("Choose a PDF, then press Convert", timeout=20)
+    check_buttons(session, CONVERT_BUTTONS_EMPTY, minimum=2)
+    convert_button = next((b for b in session.buttons(window)
+                           if (b.window_text() or "").strip().lower().startswith("convert")),
+                          None)
+    session.assert_that("Convert is there but asleep until a PDF is chosen",
+                        "a Convert button, disabled",
+                        convert_button is not None and not convert_button.is_enabled(),
+                        "missing" if convert_button is None
+                        else "enabled=%s" % convert_button.is_enabled())
 
-    # Ctrl+O: the file dialog, then a real file through it.
     session.focus(window)
     window.type_keys("^o", pause=0.05)
-    file_dialog = session.wait_for_window("Choose PDF files", timeout=20)
+    file_dialog = session.wait_for_window("Choose a PDF", timeout=20)
     session.dump(file_dialog, "ctrl-o-file-dialog")
-    # The modern Windows file dialog has a search box, a file name box and more:
-    # typing the path into the wrong one leaves "No items match your search."
-    # and the dialog open.  The file name box is the one labelled "File name:".
     edits = []
     for attempt in (dict(title="File name:", control_type="ComboBox"),
                     dict(auto_id="1148", control_type="ComboBox")):
@@ -591,21 +684,16 @@ def phase_real_use(session, pdf_path, out_dir):
     session.record("the path can be typed into the dialog", str(pdf_path), typed)
     file_dialog.type_keys("{ENTER}", pause=0.05)
     time.sleep(1.0)
-    session.wait_for_text("1 file in the list", timeout=25)
-    session.record("the chosen file is listed and announced", "1 file in the list",
-                   "1 file in the list")
+    said = session.wait_for_text("Selected PDF", timeout=25)
+    session.record("the chosen PDF is named in the status line", "Selected PDF: ...", said)
+    session.assert_that("the button takes the file's own name", "the file name in the button",
+                        pdf_path.name.lower() in all_text(session).lower(), pdf_path.name)
 
-    # Ctrl+Enter: a real conversion, watched while it happens.
+    # --- a real conversion, watched while it happens --------------------------
     session.focus(window)
     window.type_keys("^{ENTER}", pause=0.05)
     progress = session.wait_for_window("Converting 1 file", timeout=30)
     session.dump(progress, "conversion-progress")
-
-    # A one page conversion can be over in two seconds, and every UI Automation
-    # call costs a round trip, so this reads the step list as fast as the
-    # desktop answers instead of sleeping between samples.
-    # The list of steps is the only list in the progress dialog. wx numbers its
-    # controls per build, so find it by type first and fall back to the id.
     list_box = None
     for attempt in (dict(control_type="List"), dict(auto_id="-31960", control_type="List")):
         try:
@@ -645,25 +733,233 @@ def phase_real_use(session, pdf_path, out_dir):
                         len(steps) >= 3, "%d steps: %r" % (len(steps), steps[:10]))
     session.assert_that("the steps name the page being read", "'Read page'",
                         "read page" in flat.lower(), flat[:200])
-    print("  the whole step list was: %r" % (steps[:12],), flush=True)
-
-    said = session.wait_for_text("converted 1 file", timeout=60)
-    session.assert_that("the conversion reaches the end", "a finished conversion",
-                        "finished" in flat.lower() or "converted 1 file" in said.lower(),
-                        said)
+    said = session.wait_for_text("Converted 1 file", timeout=90)
     session.record("the status says what happened after the conversion",
                    "a sentence naming the output file", said)
-    session.assert_that("the window answers as soon as the work is done",
-                        "the main window is enabled",
-                        window.is_enabled(), "enabled=%s" % window.is_enabled())
-
+    session.assert_that("the status gives the real path", "a .docx path",
+                        ".docx" in said.lower(), said)
     docx = sorted(Path(out_dir).glob("*.docx"))
     session.assert_that("a real Word file was written", "at least one .docx",
                         bool(docx), [str(p.name) for p in docx])
+    check_buttons(session, CONVERT_BUTTONS_SINGLE, minimum=4)
+    session.dump(window, "convert-page-after-conversion")
 
-    check_buttons(session)
-    walk_with_tab(session)
-    session.dump(window, "main-window-after-conversion")
+    # --- F1 is a page, not a dialog ------------------------------------------
+    session.focus(window)
+    window.type_keys("{F1}", pause=0.05)
+    page_title(session, "Keyboard shortcuts")
+    time.sleep(0.6)
+    text = all_text(session)
+    session.assert_that("F1 lists the shortcuts", "Ctrl+Enter is in the list",
+                        "Ctrl+Enter" in text, text[:200])
+    window.type_keys("{ESCAPE}", pause=0.05)
+    page_title(session, "Convert PDF")
+
+    # --- Settings -------------------------------------------------------------
+    session.focus(window)
+    window.type_keys("^,", pause=0.05)
+    settings_window = session.wait_for_window(None, timeout=20,
+                                              title_re=r"Spasht.*Settings")
+    session.dump(settings_window, "settings")
+    categories = list_items(session, window=settings_window)
+    print("  categories: %r" % categories, flush=True)
+    session.assert_that("Settings lists the four categories in order",
+                        "OCR settings, TTS, UI-related, Output",
+                        [c.strip() for c in categories] == list(CATEGORIES), categories)
+    session.assert_that("the first category's settings are showing",
+                        "the OCR settings", "Render DPI" in all_text(session, settings_window),
+                        all_text(session, settings_window)[:200])
+    # Down changes the category at once, with focus staying on the list.
+    try:
+        lists = list(settings_window.descendants(control_type="List"))
+        lists[0].click_input()
+        lists[0].type_keys("{DOWN}", pause=0.05)
+        time.sleep(0.8)
+    except Exception as exc:  # noqa: BLE001
+        print("  could not press Down in the category list: %s" % exc, flush=True)
+    session.assert_that("Down changes the category without Enter",
+                        "the TTS settings", "Speech speed" in all_text(session, settings_window),
+                        all_text(session, settings_window)[:200])
+    session.assert_that("a setting says its name, its value and what it does",
+                        "name, value, then the sentence",
+                        "Speech speed. 1.00." in all_text(session, settings_window),
+                        all_text(session, settings_window)[:300])
+    settings_window.type_keys("{ESCAPE}", pause=0.05)
+    time.sleep(1.0)
+    session.assert_that("Escape closes Settings and leaves the app usable",
+                        "no Settings window, the main window enabled",
+                        not other_windows(session) and window.is_enabled(),
+                        window_table(other_windows(session)) or "closed")
+
+    # --- the Text to voice page ----------------------------------------------
+    session.focus(window)
+    window.type_keys("%2", pause=0.05)
+    page_title(session, "Text to voice")
+    session.wait_for_text("Type or paste text", timeout=20)
+    check_buttons(session, TTS_BUTTONS, minimum=3)
+    play = next((b for b in session.buttons(window)
+                 if "play" in (b.window_text() or "").lower()), None)
+    session.assert_that("Play is there but does nothing until there is audio",
+                        "a Play button, disabled",
+                        play is not None and not play.is_enabled(),
+                        "missing" if play is None else "enabled=%s" % play.is_enabled())
+
+    session.focus(window)
+    window.type_keys("^{ENTER}", pause=0.05)
+    said = session.wait_for_text("Enter text to generate audio", timeout=20)
+    session.record("Generate with an empty box asks for text", "a sentence asking for text",
+                   said)
+
+    typed = "This is a test of the text to voice page."
+    box = None
+    for attempt in (dict(title_re="Text to speak.*", control_type="Edit"),
+                    dict(control_type="Edit", found_index=0)):
+        try:
+            candidate = window.child_window(**attempt)
+            if candidate.exists(timeout=2):
+                box = candidate
+                break
+        except Exception:
+            continue
+    if box is None:
+        raise Failed("the page has no text box to type into")
+    try:
+        box.click_input()
+        box.type_keys(typed, with_spaces=True, pause=0.01)
+    except Exception as exc:  # noqa: BLE001
+        raise Failed("the text box could not be typed into: %s" % exc)
+    session.focus(window)
+    window.type_keys("^{ENTER}", pause=0.05)
+    said = session.wait_for_text("Model not found", timeout=90)
+    session.record("a missing speech model is said on the page, not in a popup",
+                   "Model not found. Download Supertonic 3", said)
+    session.assert_that("nothing was opened on top of the page", "no dialog",
+                        not other_windows(session),
+                        window_table(other_windows(session)) or "none")
+    try:
+        still = box.get_value() or ""
+    except Exception:
+        still = box.window_text() or ""
+    session.assert_that("the typed text is still there", "the sentence that was typed",
+                        "test of the text to voice" in still.lower(), still[:80])
+    session.dump(window, "tts-page")
+
+    phase_models(session)
+    phase_whats_new(session)
+    phase_updates(session)
+
+
+def phase_models(session):
+    """The rows, their states, About, and which action each row offers."""
+    window = session.window
+    session.focus(window)
+    window.type_keys("%3", pause=0.05)
+    page_title(session, "Download Models")
+    time.sleep(1.2)
+    rows = list_items(session)
+    print("  model rows: %r" % rows, flush=True)
+    joined = " ".join(rows).lower()
+    session.assert_that("the OCR row says it is installed", "Installed",
+                        "indra ocr. installed" in joined, rows)
+    session.assert_that("the speech row says it is not installed", "Not installed",
+                        "supertonic 3. not installed" in joined, rows)
+    session.assert_that("each row carries its size in megabytes", "megabytes",
+                        joined.count("megabytes") >= 2, rows)
+
+    lists = []
+    try:
+        lists = list(window.descendants(control_type="List"))
+        lists[0].click_input()
+        lists[0].type_keys("{HOME}", pause=0.05)
+        time.sleep(0.4)
+    except Exception as exc:  # noqa: BLE001
+        print("  could not select the first row: %s" % exc, flush=True)
+    about = next((b for b in session.buttons(window)
+                  if (b.window_text() or "").strip().lower() == "about"), None)
+    session.assert_that("the row offers an About button", "About", about is not None,
+                        "missing" if about is None else about.window_text())
+    if about is not None:
+        about.invoke()
+        dialog = session.wait_for_window(None, timeout=20, title_re=r"About .*")
+        session.dump(dialog, "about-indra")
+        text = all_text(session, dialog)
+        for label in ("What it is", "Space it takes", "Languages and jobs", "Licence"):
+            session.assert_that("About says %r" % label, label, label in text, text[:200])
+        dialog.type_keys("{ESCAPE}", pause=0.05)
+        time.sleep(0.8)
+        session.assert_that("Escape closes About", "no About window",
+                            not any("about" in row["title"].lower()
+                                    for row in other_windows(session)),
+                            window_table(other_windows(session)) or "closed")
+
+    # The action button follows the row: Delete for an installed model, Download
+    # for one that is not there.  Nothing is downloaded or deleted here: the
+    # guard job owns the download, and deleting mid-test would break the rest.
+    names = [(b.window_text() or "").strip() for b in session.buttons(window)]
+    session.assert_that("an installed row offers Delete Model", "Delete Model",
+                        any(name.lower().startswith("delete model") for name in names), names)
+    try:
+        lists[0].click_input()
+        lists[0].type_keys("{DOWN}", pause=0.05)
+        time.sleep(0.8)
+    except Exception as exc:  # noqa: BLE001
+        print("  could not move to the second row: %s" % exc, flush=True)
+    names = [(b.window_text() or "").strip() for b in session.buttons(window)]
+    session.assert_that("a missing model's row offers Download Model", "Download Model",
+                        any(name.lower().startswith("download model") for name in names),
+                        names)
+
+
+def phase_whats_new(session):
+    """Help, What's New: the notes for this version, read-only, and Back out."""
+    window = session.window
+    session.focus(window)
+    window.type_keys("%h", pause=0.05)
+    time.sleep(0.4)
+    window.type_keys("n", pause=0.05)
+    page_title(session, "What's New")
+    time.sleep(0.8)
+    text = all_text(session)
+    session.assert_that("the page shows the notes that came with this build",
+                        "the 1.1 notes", "what's new" in text.lower(), text[:200])
+    session.assert_that("the notes are readable without a network", "a body of text",
+                        len(text) > 200, "%d characters" % len(text))
+    session.dump(window, "whats-new")
+    window.type_keys("{ESCAPE}", pause=0.05)
+    page_title(session, "Download Models")
+
+
+def phase_updates(session):
+    """Help, Check for Updates: it always answers, whatever the answer is."""
+    window = session.window
+    session.focus(window)
+    window.type_keys("%h", pause=0.05)
+    time.sleep(0.4)
+    window.type_keys("u", pause=0.05)
+    said = ""
+    deadline = time.time() + 90
+    answers = ("latest version", "new version is available", "could not check for updates")
+    while time.time() < deadline:
+        session.watchdog.check()
+        said = all_text(session)
+        if any(answer in said.lower() for answer in answers):
+            break
+        time.sleep(0.5)
+    session.assert_that("checking for updates always says one of its three answers",
+                        " or ".join(answers),
+                        any(answer in said.lower() for answer in answers), said[:240])
+    session.record("the update check answered", "one of three sentences",
+                   next((answer for answer in answers if answer in said.lower()), "none"))
+    # If a new version really is out, decline it: this run is not here to install.
+    for row in other_windows(session):
+        try:
+            session.desktop.window(handle=row["hwnd"]).type_keys("{ESC}", pause=0.05)
+        except Exception:
+            pass
+    time.sleep(0.6)
+    session.record("nothing was downloaded without a yes", "no dialog left open",
+                   window_table(other_windows(session)) or "none",
+                   ok=not other_windows(session))
 
 
 # ---------------------------------------------------------------- diagnostics
@@ -793,19 +1089,23 @@ def main(argv=None):
     try:
         report["selftest"] = preflight_selftest(exe, out_dir)
 
-        # Phase 1: no models at all, so the first-run dialog has to appear.
+        # Phase 1: no models at all, and a settings folder of its own, so the
+        # home page has to say what is missing with nothing in the way.
         empty_cache = out_dir / "empty-hf-cache"
         empty_cache.mkdir(parents=True, exist_ok=True)
-        session = Session(exe, "first run, no OCR models", out_dir,
-                          env={"HF_HOME": str(empty_cache)}, expect_enabled=False,
-                          quit_notes=quit_notes)
-        phase_first_run(session)
+        empty_appdata = out_dir / "empty-appdata"
+        empty_appdata.mkdir(parents=True, exist_ok=True)
+        session = Session(exe, "first run, no models", out_dir,
+                          env={"HF_HOME": str(empty_cache),
+                               "APPDATA": str(empty_appdata)},
+                          expect_enabled=False, quit_notes=quit_notes)
+        phase_no_models(session)
         report["checks"] += session.checks
         report["trees"] += session.tree_paths
         session.close()
         session = None
 
-        # Phase 2: models in place, the real work.
+        # Phase 2: the OCR models in place, the real work.
         session = Session(exe, "real use, OCR models in place", out_dir,
                           quit_notes=quit_notes)
         phase_real_use(session, pdf, out_dir / "output")

@@ -18,7 +18,6 @@ from pdf_to_accessible_docx.blocks import CAPTION_RE, MAX_CAPTION_CHARS, _mark_c
 from pdf_to_accessible_docx.core import ConvertResult, _read_problem, _write_problem
 from pdf_to_accessible_docx.engine import _dir_size_mb
 from pdf_to_accessible_docx.engine import folder_has_models
-from pdf_to_accessible_docx.tts import speech_error
 from pdf_to_accessible_docx.util import unique_output_names
 
 
@@ -129,14 +128,6 @@ def test_every_error_sentence_says_what_to_do():
     assert "read-only" in readonly and "Ctrl+D" in readonly
     in_the_way = _write_problem(FileExistsError(17, "File exists"), Path("/x/out.docx"))
     assert "in the way" in in_the_way and "Ctrl+D" in in_the_way
-
-
-def test_a_speech_failure_is_a_sentence_not_a_com_tuple():
-    said = speech_error((-2147200966, None, (None, None, None, 0, None)))
-    assert "audio device" in said and "headphones" in said, said
-    assert "None" not in said and "2147200966" not in said, said
-    other = speech_error(RuntimeError("disk full"))
-    assert "disk full" in other and "try again" in other, other
 
 
 def test_the_result_says_how_many_headers_were_left_out():
@@ -295,11 +286,15 @@ def test_a_control_character_does_not_kill_the_conversion():
     assert "header" in text, text
 
 
-def test_a_page_the_reader_could_not_read_is_marked_and_counted():
-    from pdf_to_accessible_docx.blocks import build_elements
+def test_a_page_the_reader_could_not_read_is_never_announced_in_the_document():
+    """The document must never tell the reader a page failed.
 
-    class Block(dict):
-        pass
+    The page's own content is kept instead, and a page that is only a picture is
+    in the file as that picture.  The old behaviour wrote a note into the
+    document saying the page could not be read, which is exactly what the app
+    promises never to say.
+    """
+    from pdf_to_accessible_docx.blocks import build_elements
 
     class Page:
         def __init__(self, source="ocr", note="", blocks=None, markdown=""):
@@ -310,19 +305,23 @@ def test_a_page_the_reader_could_not_read_is_marked_and_counted():
 
     pages = [
         Page(blocks=[{"label": "Text", "text": "page one", "bbox": None}]),
-        Page(source="error", note="the page could not be rendered"),
+        Page(source="error", note="the page could not be rendered", markdown="page two text"),
         Page(blocks=[{"label": "Text", "text": "page three", "bbox": None}]),
     ]
     out = build_elements(pages, Path("nothing.pdf"))
-    notes = [el for el in out.elements if el[0] == "note"]
-    assert len(notes) == 1, out.elements
-    assert "Page 2" in notes[0][1] and "could not be rendered" in notes[0][1], notes[0][1]
+    assert not [el for el in out.elements if el[0] == "note"], out.elements
+    said = " ".join(str(el[-1]) for el in out.elements)
+    assert "could not be read" not in said, said
+    assert "page one" in said and "page three" in said, out.elements
+    assert "page two text" in said, out.elements
 
+
+def test_the_result_says_where_a_page_without_text_is_in_the_document():
     result = ConvertResult(output_path=Path("/x/a.docx"), pages=3, title="t",
-                           report={"failed_pages": [{"page": 2, "note": "x"}],
-                                   "language": "hi-IN"})
-    assert "1 page could not be read" in result.summary(), result.summary()
-    assert "2" in result.summary()
+                           report={"pages_as_pictures": [2], "language": "hi-IN"})
+    said = result.summary()
+    assert "1 page is in the document as a picture of the page: 2" in said, said
+    assert "could not be read" not in said, said
 
 
 def test_the_result_says_when_heading_levels_were_a_guess():
@@ -331,7 +330,7 @@ def test_the_result_says_when_heading_levels_were_a_guess():
                                    "language": "hi-IN"})
     said = result.summary()
     assert "every heading is level 1" in said, said
-    assert "no font sizes to compare" in said, said
+    assert "do not stand in a hierarchy" in said, said
     assert "text layer" not in said, said
 
 
@@ -384,7 +383,11 @@ def test_settings_that_are_not_a_mapping_are_ignored():
         loaded = settings.load_settings()
     finally:
         paths.settings_path, paths.legacy_settings_path = original, original_legacy
-    assert loaded == {}, loaded
+    # 1.1 fills in every setting, so a broken file must still leave the app
+    # with a complete, valid set instead of an empty one.
+    from pdf_to_accessible_docx.settings import defaults
+
+    assert loaded == defaults(), loaded
 
 
 def test_settings_are_written_atomically():
@@ -400,59 +403,6 @@ def test_settings_are_written_atomically():
     written = json.loads((folder / "settings.json").read_text(encoding="utf-8"))
     assert written["lang"] == "detect"
     assert not (folder / "settings.json.tmp").exists(), "the temporary file was left behind"
-
-
-def test_save_wav_refuses_a_machine_with_no_audio_device():
-    from pdf_to_accessible_docx import tts
-
-    speaker = tts.SapiSpeaker.__new__(tts.SapiSpeaker)  # no COM, no Windows needed
-    original = tts.audio_output_devices
-    tts.audio_output_devices = lambda: 0
-    try:
-        try:
-            speaker.save_wav("hello", Path("/tmp/never-written.wav"))
-        except tts.SpeechError as exc:
-            assert "no audio output device" in str(exc), str(exc)
-            assert "Word file itself is fine" in str(exc), str(exc)
-        else:
-            raise AssertionError("a machine with no device must be refused at once")
-    finally:
-        tts.audio_output_devices = original
-
-
-def test_a_render_that_never_finishes_is_abandoned_and_cleaned_up():
-    import time
-
-    from pdf_to_accessible_docx import tts
-
-    folder = _tmp()
-    target = folder / "half.wav"
-    target.write_bytes(b"half a file")
-    started = time.time()
-    try:
-        tts.run_with_deadline(lambda: time.sleep(30), 0.2, target)
-    except tts.SpeechError as exc:
-        assert "did not finish" in str(exc), str(exc)
-    else:
-        raise AssertionError("a call that never returns must be abandoned")
-    assert time.time() - started < 5, "the deadline did not fire promptly"
-    assert not target.exists(), "a half-written file was left behind"
-
-
-def test_a_speech_error_keeps_its_own_sentence():
-    from pdf_to_accessible_docx import tts
-
-    assert tts.speech_error(tts.SpeechError("no device here")) == "no device here"
-
-
-def test_the_save_deadline_grows_with_the_document():
-    from pdf_to_accessible_docx import tts
-
-    short = tts.save_deadline("a" * 1000)
-    long = tts.save_deadline("a" * 200000)
-    assert short >= 120, short
-    assert long > short, (short, long)
-    assert long <= 1800, long
 
 
 class _Page:

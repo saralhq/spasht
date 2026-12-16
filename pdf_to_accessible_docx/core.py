@@ -31,6 +31,10 @@ class ConvertOptions:
     keep_md: str | None = None
     verbose: bool = False
     normalize: bool = True     # repair impossible Devanagari, flag doubtful words
+    # The name of the language being checked, as the model calls it.  Empty when
+    # the model does not name it, in which case the step says "Checking the text"
+    # and no name is invented for it.
+    language_name: str = ""
 
 
 @dataclass
@@ -61,21 +65,21 @@ class ConvertResult:
             # the heading count.  Without this the count just looks wrong.
             text += (" The largest line at the top was taken as the document title, "
                      "so it is not counted as a heading.")
-        failed = r.get("failed_pages") or []
-        if failed:
-            text += (" %d page%s could not be read and %s marked in the document "
-                     "where %s were: %s."
-                     % (len(failed), "" if len(failed) == 1 else "s",
-                        "is" if len(failed) == 1 else "are",
-                        "it" if len(failed) == 1 else "they",
-                        ", ".join(str(item.get("page")) for item in failed)))
+        as_pictures = r.get("pages_as_pictures") or []
+        if as_pictures:
+            # Nothing is missing from the document, so this says where the page
+            # is rather than that it failed: a page with no readable text is in
+            # the file as the picture of the page.
+            text += (" %d page%s %s in the document as a picture of the page: %s."
+                     % (len(as_pictures), "" if len(as_pictures) == 1 else "s",
+                        "is" if len(as_pictures) == 1 else "are",
+                        ", ".join(str(page) for page in as_pictures)))
         # Only a document that has headings can have heading levels that were
         # guessed.  A PDF with a text layer and no headings at all used to be
         # told it had no text layer, which was both self-contradictory and false.
         if (r.get("headings") or {}) and not r.get("heading_levels_inferred", True):
-            text += (" Heading levels could not be read from this PDF (there were no "
-                     "font sizes to compare the headings with), so every heading is "
-                     "level 1.")
+            text += (" Heading levels could not be read from this PDF: its headings "
+                     "do not stand in a hierarchy, so every heading is level 1.")
         dropped = r.get("furniture_dropped") or 0
         if dropped:
             text += (" %d page header or footer block%s left out; turn on Keep page "
@@ -156,7 +160,13 @@ def convert_pdf(pdf_path, out_path, options=None, progress=None, cancel=None,
 
     normalization = {}
     if opts.normalize:
-        say(0.92, "Checking the Hindi text")
+        # A language's name is never written in this file.  It comes from the
+        # model's own metadata, and when the model does not name it the step
+        # simply does not name it either.
+        if opts.language_name:
+            say(0.92, "Checking the text in %s" % opts.language_name)
+        else:
+            say(0.92, "Checking the text")
         elements.elements, report_norm = normalize_elements(elements.elements)
         normalization = report_norm.as_dict()
 
@@ -180,6 +190,7 @@ def convert_pdf(pdf_path, out_path, options=None, progress=None, cancel=None,
     report["heading_sizes"] = elements.heading_sizes
     report["furniture_dropped"] = elements.furniture_dropped
     report["failed_pages"] = failed_pages
+    report["pages_as_pictures"] = elements.pages_as_pictures
     report["heading_levels_inferred"] = elements.heading_levels_inferred
     report["title_from_document"] = bool(elements.title)
     report["normalization"] = normalization

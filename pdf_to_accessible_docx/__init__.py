@@ -14,4 +14,4 @@ Public API (no GUI, no display, safe on CI)::
 from .core import ConvertOptions, ConvertResult, convert_pdf, verify_docx
 
 __all__ = ["ConvertOptions", "ConvertResult", "convert_pdf", "verify_docx"]
-__version__ = "1.0.0"
+__version__ = "1.1.0"

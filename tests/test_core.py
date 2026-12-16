@@ -168,3 +168,73 @@ if __name__ == "__main__":
                 failures += 1
                 print("FAIL", name, "-", exc)
     sys.exit(1 if failures else 0)
+
+
+# --------------------------------------------------- two-column exercises
+def test_matching_exercise_pairs_items_by_height():
+    """The two halves of an exercise are paired by height, not by counting.
+
+    On this page the answers are fewer than the words, and two of them run onto
+    a second line.  Counting the cells pairs every word after the first
+    difference with its neighbour's answer; the page itself says which answer
+    stands beside which word, and that is what the table has to say too.
+    """
+    from docx import Document
+
+    result, out = _convert("hindi_matching.pdf")
+    doc = Document(str(out))
+    assert len(doc.tables) == 1, [t._tbl.xml[:200] for t in doc.tables]
+    rows = [[c.text.strip() for c in row.cells] for row in doc.tables[0].rows]
+    assert len(doc.tables[0].columns) == 2
+    # Eight words, eight rows: a word that ran onto a second line is still one
+    # row, and no row is a piece of a word.
+    assert len(rows) == 8, rows
+    assert all(row[0].startswith("(") for row in rows), rows
+    # The second line of the answer stands beside (ख) and belongs with it.
+    assert "\u0928\u093f\u092e\u094d\u0928\u0932\u093f\u0916\u093f\u0924" in rows[1][0]   # निम्नलिखित
+    assert "\u092a\u094d\u0930\u0936\u094d\u0928" in rows[1][0]                            # प्रश्न
+    # An answer that ran onto a second line is still one answer.
+    assert "\u0905\u0902\u0924\u093f\u092e" in rows[0][1]                                  # अंतिम
+    assert "\u0905\u0930\u094d\u0925\u093e\u0924" in rows[0][1]                            # अर्थात
+    # A word with nothing written beside it keeps a row of its own.
+    assert rows[-1][1] == ""
+
+
+def _line(x0, y0, x1, y1, text):
+    return ((float(x0), float(y0), float(x1), float(y1)), text)
+
+
+def test_items_beside_each_other_are_paired_and_skipped():
+    from pdf_to_accessible_docx.blocks import exercise_rows
+
+    lines = [_line(100, 100, 300, 140, "(\u0915) \u0936\u092c\u094d\u0926\u093e\u0930\u094d\u0925"),
+             _line(100, 150, 300, 190, "(\u0916) \u0935\u0943\u0928\u094d\u0926"),
+             _line(100, 200, 300, 240, "(\u0917) \u091c\u094d\u091e\u093e\u0928"),
+             _line(700, 105, 900, 145, "[i] \u092c\u094b\u0927"),
+             _line(700, 155, 900, 195, "[ii] \u0938\u092e\u0942\u0939")]
+    rows = exercise_rows(lines)
+    assert rows is not None
+    assert [text for _h, text in rows[0]] == ["(\u0915) \u0936\u092c\u094d\u0926\u093e\u0930\u094d\u0925", "[i] \u092c\u094b\u0927"]
+    assert [text for _h, text in rows[1]] == ["(\u0916) \u0935\u0943\u0928\u094d\u0926", "[ii] \u0938\u092e\u0942\u0939"]
+    # Nothing stands beside the third word, so it keeps a row of its own
+    # rather than being pushed onto its neighbour's answer.
+    assert [text for _h, text in rows[2]] == ["(\u0917) \u091c\u094d\u091e\u093e\u0928", ""]
+
+
+def test_page_text_across_the_columns_is_not_part_of_the_table():
+    """A line that runs across both columns is the page's own text."""
+    from pdf_to_accessible_docx.blocks import exercise_rows
+
+    lines = [_line(100, 100, 300, 140, "(\u0915) \u0936\u092c\u094d\u0926\u093e\u0930\u094d\u0925"),
+             _line(700, 100, 900, 140, "[i] \u092c\u094b\u0927"),
+             _line(100, 160, 300, 200, "(\u0916) \u0935\u0943\u0928\u094d\u0926"),
+             _line(700, 160, 900, 200, "[ii] \u0938\u092e\u0942\u0939"),
+             _line(100, 300, 900, 340, "\u092f\u0939 \u092a\u0942\u0930\u0947 \u092a\u0928\u094d\u0928\u0947 \u0915\u0940 \u0932\u093f\u0916\u093e\u0935\u091f \u0939\u0948")]
+    assert exercise_rows(lines) is None
+    # And two columns of prose are not a table either, because neither half is
+    # a list.
+    prose = [_line(100, 100, 600, 140, "\u0907\u0938 \u092a\u093e\u0920 \u092e\u0947\u0902 \u0939\u092e \u0936\u092c\u094d\u0926\u094b\u0902 \u0915\u0947 \u0905\u0930\u094d\u0925"),
+             _line(100, 150, 600, 190, "\u0938\u092e\u091d\u0947\u0902\u0917\u0947 \u0914\u0930 \u0909\u0926\u093e\u0939\u0930\u0923 \u0926\u0947\u0916\u0947\u0902\u0917\u0947"),
+             _line(700, 100, 1200, 140, "\u092f\u0939\u093e\u0902 \u092a\u0930 \u0926\u0942\u0938\u0930\u093e \u0932\u0902\u092c\u093e \u0935\u093e\u0915\u094d\u092f \u0939\u0948"),
+             _line(700, 150, 1200, 190, "\u0914\u0930 \u092f\u0939 \u0909\u0938\u0915\u0940 \u0905\u0917\u0932\u0940 \u092a\u0902\u0915\u094d\u0924\u093f \u0939\u0948")]
+    assert exercise_rows(prose) is None

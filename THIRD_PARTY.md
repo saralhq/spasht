@@ -10,24 +10,25 @@ app and keep their own licences.
 | [python-docx](https://python-docx.readthedocs.io/) | writes the .docx | MIT |
 | [pypdfium2](https://github.com/pypdfium2-team/pypdfium2) | reads the PDF text layer and page count | Apache-2.0 / BSD-3 |
 | [wxPython](https://wxpython.org/) | the window | wxWindows Library Licence (LGPL-based, allows shipping binaries) |
-| [comtypes](https://github.com/enthought/comtypes) | talks to the Windows speech API | MIT |
+| [Supertonic](https://github.com/supertone-inc/supertonic-py) (`supertonic` 1.3.1) | turns text into speech on this machine | code MIT; **voice weights** BigScience OpenRAIL-M |
+| [soundfile](https://github.com/bastibe/python-soundfile) | writes the WAV the speech model returns | BSD-3-Clause, with libsndfile under LGPL-2.1 |
+| [lameenc](https://github.com/chrisstaite/lameenc) | writes the MP3 | LGPL-3.0-or-later (LAME) |
 | PyInstaller | makes the .exe | GPL with a bootloader exception that allows distributing built apps |
 
 ## Text to speech
 
-The Listen feature has pluggable engines.  The shipped default is the speech
-engine that is already part of Windows (SAPI).  Nothing is downloaded for it and
-nothing is redistributed.
+There is one speech engine: Supertonic 3, running on ONNX Runtime on this
+computer.  The Windows speech engine (SAPI), Phonon and Piper are gone, and
+there is no fallback behind them.
 
-Optional engines, none of them bundled:
-
-| Engine | Licence of the weights | Notes |
+| Part | Licence of the weights | Notes |
 | --- | --- | --- |
-| Windows SAPI voices | part of Windows | Hindi needs the Hindi voice installed in Windows settings; the app lists the voices it finds |
-| [Phonon](https://github.com/gradium-ai/xn-ptts) `phonon-40m-hi` | runtime MIT OR Apache-2.0; **Hindi weights CC BY-NC 4.0** (non-commercial) | gated on Hugging Face: the user must accept the terms and be signed in, so the app can never fetch it by itself.  Point the app at a local model folder. |
-| Piper Hindi voices | **non-commercial** voice licences | not bundled, for the same reason |
+| [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) | code MIT; **weights BigScience OpenRAIL-M** | 99M parameters, 31 languages in one model, ten voice presets, 44.1 kHz output, no GPU.  OpenRAIL-M allows a paid closed-source app as long as these terms travel with it, which is why this file lists it.  The weights are not in the installer: the app downloads them once, on the user's say-so, into its own folder. |
+| libsndfile (through `soundfile`) | LGPL-2.1 | ships as its own DLL inside the bundle, so it stays replaceable |
+| LAME (through `lameenc`) | LGPL-3.0-or-later | ships as its own compiled module inside the bundle rather than being linked into the executable, so a user can replace it with their own build.  The licence text is in `dist/Spasht/lameenc-LICENSE.txt` in a built copy. |
 
-None of these weights ship with the installer.
+The MP3 encoder exists because a textbook read aloud is about a gigabyte as a
+WAV.  It is only ever used to write a file the user asked for.
 
 ## What the MIT licence covers
 

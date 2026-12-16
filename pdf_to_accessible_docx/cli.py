@@ -32,7 +32,7 @@ def build_parser():
     ap.add_argument("--keep-md", default=None, help="also write the intermediate markdown here")
     ap.add_argument("--verify-json", default=None, help="write the verification report as JSON here")
     ap.add_argument("--no-normalize", action="store_true",
-                    help="leave the Hindi text exactly as the OCR read it")
+                    help="leave the text exactly as the OCR read it")
     ap.add_argument("--verbose", action="store_true", help="print every heading and its level")
     return ap
 

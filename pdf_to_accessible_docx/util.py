@@ -15,8 +15,33 @@ def norm(s):
     return _WS.sub("", s or "")
 
 
+# What a Hindi or English page can legitimately contain: Devanagari, printable
+# ASCII, the Latin-1 punctuation a textbook uses (©, °, ×, ÷, fractions), the
+# general punctuation block (dashes, quotes, bullets, ellipsis), currency (₹),
+# arrows, maths operators and the geometric shapes used as bullets.
+#
+# Everything else is noise.  It arrives two ways: a legacy Devanagari font's
+# broken character map puts Greek and Latin-Extended codepoints where the letters
+# should be, and the OCR model itself emits the occasional Thai, Myanmar, Korean
+# or Ethiopic character.  A word with one of those inside it is not a word, and
+# written into the document it reads as noise, which for a blind reader is worse
+# than a gap.
+ALLOWED_RANGES = ((0x0020, 0x007E), (0x00A0, 0x00FF), (0x0900, 0x097F),
+                  (0x2000, 0x206F), (0x20A0, 0x20BF), (0x2190, 0x21FF),
+                  (0x2200, 0x22FF), (0x25A0, 0x25FF))
+_NOT_ALLOWED = re.compile("[^%s]" % "".join(
+    "%s-%s" % (re.escape(chr(low)), re.escape(chr(high)))
+    for low, high in ALLOWED_RANGES))
+
+
+def unwritable_chars(text):
+    """How many characters of this text could not belong to any real page."""
+    return len(_NOT_ALLOWED.findall((text or "").replace("\n", "").replace("\t", "")))
+
+
 def clean_inline(s):
     s = (s or "").replace("\u200b", "").replace("\u200c", "").replace("\uf0b7", "\u2022")
+    s = _NOT_ALLOWED.sub("", s)
     s = re.sub(r"[ \t]+", " ", s)
     return s.strip()
 
