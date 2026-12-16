@@ -282,6 +282,76 @@ def outlined_en(path: Path) -> None:
     c.save()
 
 
+# The two halves of a matching exercise, as a Hindi textbook prints them: the
+# words on the left, their answers on the right, and the answers are fewer and
+# some run onto a second line.  Pairing the two halves by counting puts every
+# item after the first difference beside the wrong answer; pairing them by the
+# height they stand at cannot.
+MATCH_LEFT = [
+    "(क) शब्दार्थ",
+    "(ख) निम्नलिखित",
+    "(ग) वृन्द",
+    "(घ) ज्ञान",
+    "(ङ) प्रेम",
+    "(च) विज्ञान",
+    "(छ) शास्त्र",
+    "(ज) पश्चिम",
+]
+MATCH_RIGHT = ["[i] अंतिम", "[ii] समूह",
+               "[iii] सबसे पीछे"]
+
+
+def hindi_matching(path: Path) -> None:
+    """A scanned page with a two-column matching exercise and text around it."""
+    fnt = ImageFont.truetype(DEVA, 26)
+    fnt_head = ImageFont.truetype(DEVA_BOLD, 34)
+    fnt_small = ImageFont.truetype(DEVA, 22)
+    img = Image.new("RGB", (1240, 1754), "white")
+    d = ImageDraw.Draw(img)
+    d.text((70, 40), "वार्षिक परीक्षा 2026",
+           font=fnt_small, fill="black")
+    d.text((70, 1700), "सामान्य भाषा विज्ञान",
+           font=fnt_small, fill="black")
+    y = 110
+    d.text((70, y), "पाठ 7 : शब्द और अर्थ",
+           font=fnt_head, fill="black")
+    y += 70
+    d.text((70, y), "इस पाठ में हम शब्दों के अर्थ समझेंगे।",
+           font=fnt, fill="black")
+    y += 62
+    d.text((70, y), "नीचे दिए गए शब्दों को अर्थ से मिलाइये।",
+           font=fnt, fill="black")
+    y += 60
+    ly = y
+    for item in MATCH_LEFT:
+        d.text((100, ly), item, font=fnt, fill="black")
+        ly += 44
+        if item.startswith("(ख)"):
+            d.text((150, ly), "प्रश्न आगे दिए गए हैं",
+                   font=fnt, fill="black")
+            ly += 44
+    ry = y
+    for i, item in enumerate(MATCH_RIGHT):
+        d.text((620, ry), item, font=fnt, fill="black")
+        ry += 44
+        if i == 0:
+            d.text((660, ry), "अर्थात अंत में",
+                   font=fnt, fill="black")
+            ry += 44
+    y = max(ly, ry) + 70
+    d.text((70, y), "उत्तर पुस्तिका में मिलान लिखिए।",
+           font=fnt, fill="black")
+    y += 46
+    d.text((70, y), "प्रत्येक सही मिलान के दो अंक हैं।",
+           font=fnt, fill="black")
+    png = "/tmp/_hindi_matching.jpg"
+    img.convert("L").save(png, "JPEG", quality=88)
+    c = canvas.Canvas(str(path), pagesize=A4)
+    c.drawImage(png, 0, 0, width=A4[0], height=A4[1])
+    c.showPage()
+    c.save()
+
+
 def main() -> int:
     FIX.mkdir(parents=True, exist_ok=True)
     structured_en(FIX / "structured_en.pdf")
@@ -290,6 +360,7 @@ def main() -> int:
     hindi_cleanup(FIX / "hindi_cleanup.pdf")
     hindi_scan_nested(FIX / "hindi_scan_nested.pdf")
     outlined_en(FIX / "outlined_en.pdf")
+    hindi_matching(FIX / "hindi_matching.pdf")
     for p in sorted(FIX.glob("*.pdf")):
         print(p.name, p.stat().st_size, "bytes")
     return 0
