@@ -112,6 +112,335 @@ def parse_html_table(table_html):
     return rows
 
 
+# Two items stand in the same row when they share at least this much of the
+# shorter one's height.  Less than that is one item beside the gap between two
+# others, and it keeps a row of its own rather than being paired with a guess.
+SAME_ROW = 0.5
+
+# A block that can hold the two halves of an exercise.  A table, a heading or a
+# picture is its own kind of thing and is left to its own pass.
+TEXTISH_LABELS = {"Text", "Footnote", "Table-Of-Contents", "Form"}
+
+# One item of an exercise is a marker and a few words.  Past this it is prose
+# that happens to begin with a marker.
+MAX_EXERCISE_WORDS = 20
+
+# A line that opens a new item in a column: "(\u0915)", "(4)", "[ii]", "3.".
+_ITEM_MARKER = re.compile(
+    r"""^\s*
+        (?:[\(\[\{]\s*)?
+        (?:\d{1,3}|[\u0966-\u096f]{1,3}|[\u0915-\u0939]|[A-Za-z]{1,4})
+        \s*[\)\]\}\.\-:]
+    """, re.X)
+
+
+def _line_box(line):
+    """x0, y0, x1, y1 of a line: the reader calls it ``box``, a block ``bbox``."""
+    box = getattr(line, "box", None) or getattr(line, "bbox", None)
+    if not box or len(box) < 4:
+        return None
+    return float(box[0]), float(box[1]), float(box[2]), float(box[3])
+
+
+def _lines_inside(page, block):
+    """The page's own lines that stand inside this block's box, top first.
+
+    The box is the boundary.  A matching exercise is a table on the page, and
+    the sentence that introduces it and the paragraph after it are the page's
+    text, not rows of the table, so only what stands inside the box is read.
+    """
+    box = block.get("bbox") or ()
+    if len(box) < 4:
+        return []
+    x0, y0, x1, y1 = (float(v) for v in box[:4])
+    inside = []
+    for line in getattr(page, "lines", None) or []:
+        b = _line_box(line)
+        if b is None:
+            continue
+        cx, cy = (b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0
+        if not (x0 - 1 <= cx <= x1 + 1 and y0 - 1 <= cy <= y1 + 1):
+            continue
+        text = clean_inline(getattr(line, "text", "") or "")
+        if text:
+            inside.append((b, text))
+    inside.sort(key=lambda item: (item[0][1], item[0][0]))
+    return inside
+
+
+def _two_columns(lines):
+    """(left items, right items) when these lines stand in two columns."""
+    if len(lines) < 4:
+        return None
+    height = _median_height(lines)
+    split = _column_split(lines, height)
+    if split is None:
+        return None
+    left, right = [], []
+    for box, text in lines:
+        if box[0] < split < box[2]:
+            # A line that runs across the gap is the page's own text, not a
+            # cell of anything: it is the boundary of the exercise.
+            return None
+        if (box[0] + box[2]) / 2.0 < split:
+            left.append((box, text))
+        else:
+            right.append((box, text))
+    return _column_items(left, height), _column_items(right, height)
+
+
+def _may_hold_exercise(block):
+    return (block.get("label") in TEXTISH_LABELS
+            and bool((block.get("text") or "").strip()))
+
+
+def _is_exercise_item(text):
+    """Is this the whole of one item of an exercise: a marker and its words?"""
+    if not text or len(text.split()) > MAX_EXERCISE_WORDS:
+        return False
+    return bool(_ITEM_MARKER.match(text))
+
+
+def exercise_rows(lines):
+    """Rows when these lines are the two halves of one matching exercise.
+
+    Both halves have to be lists - every item carries its own marker - because
+    that is what separates an exercise from two columns of prose set side by
+    side.  Without it, a page laid out in two columns would be rebuilt as a
+    table of fragments.
+    """
+    found = _two_columns(lines)
+    if found is None:
+        return None
+    left, right = found
+    if len(left) < 2 or len(right) < 2:
+        return None
+    if not all(_is_exercise_item(item[2]) for item in left + right):
+        return None
+    if (min(item[1] for item in left) >= max(item[1] for item in right)
+            or min(item[1] for item in right) >= max(item[1] for item in left)):
+        # One list under the other, not two halves beside each other.
+        return None
+    pairs = _pair_by_height(left, right)
+    if not _mostly_paired(left, right, pairs):
+        return None
+    placed = []
+    for i, item in enumerate(left):
+        j = pairs.get(i)
+        placed.append((item[0], [item[2], right[j][2] if j is not None else ""]))
+    paired = set(pairs.values())
+    for j, item in enumerate(right):
+        if j not in paired:
+            placed.append((item[0], ["", item[2]]))
+    placed.sort(key=lambda row: row[0])
+    return [[(False, texts[0]), (False, texts[1])] for _top, texts in placed]
+
+
+def find_exercises(page):
+    """({first block index: rows}, {block index used}) for the page's exercises.
+
+    A run of neighbouring text blocks is read as one exercise for as long as
+    adding the next block still leaves two columns of marked items.  The run
+    stops at the first block that does not, so the prose above and below an
+    exercise is never pulled into it.
+    """
+    blocks = getattr(page, "blocks", None) or []
+    found, used = {}, set()
+    start = 0
+    while start < len(blocks):
+        if not _may_hold_exercise(blocks[start]):
+            start += 1
+            continue
+        lines, best, index = [], None, start
+        while index < len(blocks) and _may_hold_exercise(blocks[index]):
+            lines.extend(_lines_inside(page, blocks[index]))
+            rows = exercise_rows(lines)
+            if rows:
+                best = (rows, index + 1)
+            elif best is not None:
+                break
+            index += 1
+        if best is None:
+            start += 1
+            continue
+        rows, after = best
+        found[start] = rows
+        used.update(range(start, after))
+        start = after
+    return found, used
+
+
+def _median_height(inside):
+    heights = sorted(b[3] - b[1] for b, _ in inside)
+    return heights[len(heights) // 2] or 1.0
+
+
+def _column_split(inside, height):
+    """The x that divides two columns of lines, or None when they do not divide.
+
+    The widest vertical space that runs down the middle of the block is the
+    gap between the columns.  A gap no wider than the space between two words
+    is not a column gap.
+    """
+    boxes = sorted((b[0], b[2]) for b, _ in inside)
+    widest = None
+    for k in range(1, len(boxes)):
+        left_edge = max(b[1] for b in boxes[:k])
+        right_edge = min(b[0] for b in boxes[k:])
+        gap = right_edge - left_edge
+        if gap > 0 and (widest is None or gap > widest[1]):
+            widest = ((left_edge + right_edge) / 2.0, gap)
+    if widest is None or widest[1] < max(0.8 * height, 8.0):
+        return None
+    return widest[0]
+
+
+def _column_items(lines, height):
+    """[(top, bottom, text)] for the lines of one column, top first.
+
+    A line that carries its own marker, or that stands more than half a line
+    away from the one above it, opens a new item.  Any other line is the rest
+    of the item above it: an answer that ran onto a second line is one answer.
+    """
+    items = []
+    for box, text in lines:
+        if not items:
+            items.append([box[1], box[3], text])
+            continue
+        gap = box[1] - items[-1][1]
+        token = _first_token(text)
+        opens = bool(_ITEM_MARKER.match(text)) or (
+            token is not None and token in CONFUSED_BULLETS)
+        if opens or gap > 1.2 * height:
+            items.append([box[1], box[3], text])
+        else:
+            items[-1][1] = max(items[-1][1], box[3])
+            items[-1][2] = (items[-1][2] + " " + text).strip()
+    return [tuple(item) for item in items]
+
+
+def _pair_by_height(left, right):
+    """{left index: right index}: the two columns lined up by where they stand.
+
+    Both columns are walked in order and an item may be passed over on either
+    side, so a word with nothing beside it does not push the rest down by one.
+    Two items are lined up when they overlap vertically; the pairing that
+    covers the most of both columns wins.
+    """
+    n, m = len(left), len(right)
+
+    def overlap(i, j):
+        top = max(left[i][0], right[j][0])
+        bottom = min(left[i][1], right[j][1])
+        if bottom <= top:
+            return 0.0
+        shortest = min(left[i][1] - left[i][0], right[j][1] - right[j][0])
+        return (bottom - top) / max(1.0, shortest)
+
+    best = [[0.0] * (m + 1) for _ in range(n + 1)]
+    back = [[None] * (m + 1) for _ in range(n + 1)]
+    for i in range(1, n + 1):
+        back[i][0] = "skip-left"
+    for j in range(1, m + 1):
+        back[0][j] = "skip-right"
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            choice, how = best[i - 1][j], "skip-left"
+            if best[i][j - 1] > choice:
+                choice, how = best[i][j - 1], "skip-right"
+            shared = overlap(i - 1, j - 1)
+            if shared >= SAME_ROW and best[i - 1][j - 1] + shared > choice:
+                choice, how = best[i - 1][j - 1] + shared, "pair"
+            best[i][j], back[i][j] = choice, how
+    pairs = {}
+    i, j = n, m
+    while i and j:
+        how = back[i][j]
+        if how == "pair":
+            pairs[i - 1] = j - 1
+            i -= 1
+            j -= 1
+        elif how == "skip-left":
+            i -= 1
+        else:
+            j -= 1
+    return pairs
+
+
+def _mostly_paired(left, right, pairs):
+    """Is the page really saying these two lists stand row for row?
+
+    An item may have no partner - one list can be longer than the other - but
+    when most of them have none, the two lists are simply side by side, and a
+    table of alternating empty cells would invent rows the page does not have.
+    """
+    return len(pairs) * 2 >= min(len(left), len(right))
+
+
+def _words(cells):
+    """The words of a set of cells, so two ways of grouping them can be compared."""
+    words = collections.Counter()
+    for cell in cells:
+        for token in (cell or "").split():
+            token = norm(token)
+            if token:
+                words[token] += 1
+    return words
+
+
+def aligned_two_column_rows(rows, page, block):
+    """``rows`` with the two columns paired by height, or None to keep them.
+
+    The reader pairs a table's cells by counting: the first cell of the left
+    column with the first cell of the right one.  A matching exercise does not
+    hold the same number of items on both sides - an answer can run to two
+    lines, the last few words have nothing written beside them - and once the
+    columns differ by one, every item after it is paired with its neighbour's
+    answer.  Counting equal numbers is no better: it cannot see where a row
+    starts.  The page can: two items belong in one row when they stand at the
+    same height, and an item with nothing beside it keeps a row of its own.
+    """
+    if not rows or any(len(row) != 2 for row in rows):
+        return None
+    inside = _lines_inside(page, block)
+    if len(inside) < 4:
+        return None
+    height = _median_height(inside)
+    split = _column_split(inside, height)
+    if split is None:
+        return None
+    left = _column_items([l for l in inside if (l[0][0] + l[0][2]) / 2.0 < split], height)
+    right = _column_items([l for l in inside if (l[0][0] + l[0][2]) / 2.0 >= split], height)
+    if len(left) < 2 or not right:
+        return None
+    # The same words, or these are not that table's lines and the reader's
+    # rows stand as they are.
+    if _words([c for row in rows for c in (row[0][1], row[1][1])]) != _words(
+            [item[2] for item in left] + [item[2] for item in right]):
+        return None
+    pairs = _pair_by_height(left, right)
+    if not _mostly_paired(left, right, pairs):
+        return None
+    placed = []
+    for i, item in enumerate(left):
+        j = pairs.get(i)
+        placed.append((item[0], [item[2], right[j][2] if j is not None else ""]))
+    paired = set(pairs.values())
+    for j, item in enumerate(right):
+        if j not in paired:
+            placed.append((item[0], ["", item[2]]))
+    placed.sort(key=lambda row: row[0])
+    header = bool(rows[0][0][0] or rows[0][1][0])
+    out = []
+    for position, (_top, texts) in enumerate(placed):
+        is_header = header and position == 0
+        out.append([(is_header, texts[0]), (is_header, texts[1])])
+    if [[a[1] for a in row] for row in out] == [[a[1] for a in row] for row in rows]:
+        # The page and the reader already agree: nothing to re-pair.
+        return None
+    return out
+
+
 def _first_token(line):
     t = (line or "").lstrip()
     m = re.match(r"^(\S)\s+", t)
@@ -420,6 +749,11 @@ def _emit_page(pno, page, out, levels, title_key, keep_furniture, positions=None
     """
     tables_html = re.findall(r"<table>.*?</table>", page.markdown or "", re.S | re.I)
     table_i = 0
+    # A matching exercise is two lists beside each other, and the reader
+    # flattens it into one paragraph.  Where the page itself shows the two
+    # halves, they are written as a table whose rows are the items that stand
+    # side by side.
+    exercises, exercise_blocks = find_exercises(page)
     list_buffer = {"fmt": None, "items": [], "token": None}
 
     def flush_list():
@@ -443,6 +777,12 @@ def _emit_page(pno, page, out, levels, title_key, keep_furniture, positions=None
             bbox = block.get("bbox") or ()
             positions.append((float(bbox[1]) if len(bbox) >= 2 else None,
                               len(out.elements)))
+        if bno in exercises:
+            flush_list()
+            out.elements.append(("table", exercises[bno]))
+            continue
+        if bno in exercise_blocks:
+            continue
         text = block["text"] or ""
         if label in SKIP_LABELS and not keep_furniture:
             out.furniture_dropped += 1
@@ -481,7 +821,11 @@ def _emit_page(pno, page, out, levels, title_key, keep_furniture, positions=None
                 rows = parse_html_table(tables_html[table_i])
                 table_i += 1
                 if rows:
-                    out.elements.append(("table", rows))
+                    # A two-column exercise whose two halves do not line up
+                    # cell for cell is paired from the page itself, not by
+                    # counting the cells.
+                    aligned = aligned_two_column_rows(rows, page, block)
+                    out.elements.append(("table", aligned or rows))
         elif label == "Caption":
             flush_list()
             out.elements.append(("caption", clean_inline(text.replace("\n", " "))))
