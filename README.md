@@ -123,7 +123,7 @@ A release is published only when all of those pass.
 
 ## Known limits
 
-- Windows does not ship with a Hindi voice, so **Listen** says so, in Hindi and English, instead of reading Hindi in an English voice. Adding Hindi under Settings, Time and language, Language and region gives it one.
+- **Listen** brings its own Hindi voice, so it reads Hindi with nothing added to Windows. A screen reader reading the Word file aloud needs a voice of its own, and Windows ships without a Hindi one: add Hindi under Settings, Time and language, Language and region if you want Hindi read aloud by NVDA or Narrator.
 - Tables with merged cells or multi-level headers can lose their structure when the page is read.
 - A page the OCR engine cannot read is not lost: the document marks where it was and the summary says how many pages are missing, but that page's text is not in the Word file.
 - Headings are only as good as the evidence in the PDF. A document with no bookmarks, no numbering and uniform type sizes comes out with flat headings, which is honest but not a hierarchy.

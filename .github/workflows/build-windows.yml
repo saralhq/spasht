@@ -1052,11 +1052,12 @@ jobs:
             preloaded zips do not need at all. Source:
             https://github.com/saralhq/spasht
 
-            **Known limits:** stock Windows has no Hindi voice, so Listen says so
-            in Hindi and English instead of reading Hindi in an English voice
-            (adding Hindi under Settings, Time and language, Language and region
-            gives it one). Tables with merged cells or multi-level headers can
-            lose their structure.
+            **Known limits:** Listen brings its own Hindi voice, so it reads
+            Hindi here with nothing added to Windows. Your screen reader still
+            needs one of its own: Windows ships without a Hindi voice, so add
+            Hindi under Settings, Time and language, Language and region if you
+            want the Word file read aloud in Hindi. Tables with merged cells or
+            multi-level headers can lose their structure.
           files: |
             dist/*.exe
             dist/*.zip
