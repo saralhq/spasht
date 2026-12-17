@@ -1,0 +1,68 @@
+name: audit-1.1-run
+
+# Independent audit of Spasht 1.1 from source, on a real Windows runner.
+# Builds Hindi pages whose text is known exactly, converts each with the app's
+# own code, scores what came back, then measures the speech files.
+# Nothing here changes the app: no commit to main, no release, no delete.
+# Started by a push to this branch, because a workflow that is not on the
+# default branch cannot be started by hand from the Actions page.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - audit/1.1-bug-hunt
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-1.1-run
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: convert, score and speak on Windows
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install what the app ships with, plus the test tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest
+
+      - name: The versions this run used
+        run: |
+          python -c "import sys, indra_ocr, supertonic, soundfile, lameenc, docx, pypdfium2; print(sys.version); print('indra-ocr', indra_ocr.__version__)"
+
+      - name: The app's own tests
+        continue-on-error: true
+        run: python -m pytest tests -q
+
+      - name: Build the corpus, convert it, score it, speak it
+        run: python audit/audit_ci.py
+
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-evidence
+          path: |
+            audit/out/report.json
+            audit/out/summary.md
+            audit/out/*.docx
+            audit/out/*.md
+            audit/out/*.wav
+            audit/out/*.mp3
+          if-no-files-found: warn
