@@ -1,0 +1,72 @@
+name: audit-1.1
+
+# Independent audit of Spasht 1.1 from source, on a real Windows runner.
+#
+# It builds Hindi pages whose text is known exactly (a clean scan, a phone-photo
+# scan, more prose, and a digital PDF printed by Chrome so it carries a real
+# text layer), converts each one with the app's own code, and scores what came
+# back: character and word error rate, the words that came out wrong, pages,
+# tables, pictures, reading order and heading levels.  It then makes audio with
+# the speech model and measures the files: duration, loudness, silence, sample
+# rate, whether the voice and the language change the sound, MP3, and what
+# cancel leaves behind.
+#
+# Nothing here changes the app.  No commit, no release, no delete: it converts
+# files in its own workspace and writes its findings to the step summary.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-1.1
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: convert, score and speak on Windows
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install what the app ships with, plus the test tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest
+
+      - name: The versions this run used
+        run: |
+          python -c "import sys, importlib.util as u, indra_ocr, supertonic, soundfile, lameenc, docx, pypdfium2; print(sys.version); print('indra-ocr', indra_ocr.__version__); print('wx installed', bool(u.find_spec('wx')))"
+
+      - name: The app's own tests
+        continue-on-error: true
+        run: python -m pytest tests -q
+
+      - name: Build the corpus, convert it, score it, speak it
+        run: python audit/audit_ci.py
+
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-evidence
+          path: |
+            audit/out/report.json
+            audit/out/summary.md
+            audit/out/*.docx
+            audit/out/*.md
+            audit/out/*.wav
+            audit/out/*.mp3
+          if-no-files-found: warn
