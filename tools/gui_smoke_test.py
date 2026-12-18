@@ -891,8 +891,12 @@ def phase_real_use(session, pdf_path, out_dir):
 
     typed = "This is a test of the text to voice page."
     box = None
+    # A rich text box is a Document to UI Automation, not an Edit; both are
+    # tried, because which one it is depends on how wx built the control.
     for attempt in (dict(title_re="Text to speak.*", control_type="Edit"),
-                    dict(control_type="Edit", found_index=0)):
+                    dict(title_re="Text to speak.*", control_type="Document"),
+                    dict(control_type="Edit", found_index=0),
+                    dict(control_type="Document", found_index=0)):
         try:
             candidate = speech.child_window(**attempt)
             if candidate.exists(timeout=2):
