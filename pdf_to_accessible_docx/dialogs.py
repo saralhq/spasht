@@ -18,6 +18,7 @@ from pathlib import Path
 
 import wx
 
+from .job_windows import confirm
 from .shortcuts import button_caption, button_name
 from .widgets import FocusableLabel, big, describe_controls, escape_label
 
@@ -90,7 +91,9 @@ class ProgressWindow(wx.Frame):
         self.Bind(wx.EVT_CHAR_HOOK, self._on_key)
         describe_controls(self)
         self._ensure_rows(with_bytes=False)
-        self.steps.SetFocus()
+        # No focus is set here on purpose.  A window that moves the keyboard by
+        # itself makes a screen reader talk over the work, and AYDP does not do
+        # it either: the window is shown, and Windows puts the keyboard in it.
         self.start()
 
     # ----------------------------------------------------------------- words
@@ -197,7 +200,6 @@ class ProgressWindow(wx.Frame):
         self.cancel_button.Hide()
         self.close_button.Show()
         self.Layout()
-        self.close_button.SetFocus()
 
     def _destroy(self) -> None:
         if self._gone:
@@ -208,12 +210,34 @@ class ProgressWindow(wx.Frame):
     # ----------------------------------------------------------------- keys
     def _on_key(self, event):
         if event.GetKeyCode() == wx.WXK_ESCAPE:
-            self._on_cancel()
+            self.ask_to_stop()
         else:
             event.Skip()
 
+    def ask_to_stop(self) -> bool:
+        """Escape: ask before throwing the work away.
+
+        AYDP's progress window stops the download the moment Escape is pressed.
+        He asked for the question instead, because a stray Escape in the middle
+        of a long book is the difference between a minute lost and an hour.
+        """
+        if self._gone:
+            return False
+        if self.finished:
+            self._destroy()
+            return True
+        if self.cancelled:
+            return False
+        if not confirm(self, "Stop this job?",
+                       "Do you really want to discard this? The job stops here, and "
+                       "what it has done so far is kept.",
+                       "Stop it", "Keep going"):
+            return False
+        self._on_cancel()
+        return True
+
     def _on_cancel(self, _event=None) -> None:
-        """Stop the job, with no question: the key says what it does."""
+        """Stop the job, with no question: the caller has already asked."""
         if self._gone:
             return
         if self.finished:
@@ -230,7 +254,6 @@ class ProgressWindow(wx.Frame):
         self._values["step"] = "Stopping. This window stays until the work has stopped."
         self._render()
         self.cancel_button.Disable()
-        self.steps.SetFocus()
 
     def _on_close_request(self, event=None) -> None:
         """Closing the window while a job runs asks first: the work would stop."""

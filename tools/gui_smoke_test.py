@@ -12,11 +12,12 @@ Two launches, each with a hard deadline:
    status line naming what is missing.  There is no first-run question to
    dismiss.  The Download Models page lists its three rows, and the last one
    says something without doing anything.
-2. **the OCR models in place**: the home page's three buttons, the Convert PDF
-   page (Ctrl+O, a real file, Ctrl+Enter, a live step list, a finished
-   conversion), F1's shortcut page, the Settings window with its four
-   categories, and the Text to voice page, where Generate with no speech model
-   says so on the page and keeps the typed text.
+2. **the OCR models in place**: the home page's three buttons; the Convert PDF
+   window (Ctrl+O, a real file, Ctrl+Enter, a live step list in a progress
+   window of its own, a completion dialog, and the input window coming back
+   empty); F1's shortcut page; the Settings window with its four categories; and
+   the Text to voice window, where Generate with no speech model says so in the
+   window and keeps the typed text, and where Escape asks before it discards.
 
 Before the first launch the exe is asked to describe itself (``--selftest``), so
 a packaged app that cannot start at all says so in one line instead of looking
@@ -432,9 +433,9 @@ class Session:
 
 
 # --------------------------------------------------------------------- checks
-def check_buttons(session, expected=HOME_BUTTONS, minimum=None):
+def check_buttons(session, expected=HOME_BUTTONS, minimum=None, window=None):
     """Every button on this page: named, enabled, focusable, with its shortcut."""
-    window = session.window
+    window = window or session.window
     found = session.buttons(window)
     names = [(b.window_text() or "") for b in found]
     print("  buttons found: %r" % names, flush=True)
@@ -460,7 +461,7 @@ def check_buttons(session, expected=HOME_BUTTONS, minimum=None):
         for candidate in (match, None):
             try:
                 if candidate is None:
-                    candidate = session.window.child_window(
+                    candidate = window.child_window(
                         title=match.window_text(), control_type="Button")
                 focusable = bool(candidate.element.CurrentIsKeyboardFocusable)
                 why = ""
@@ -516,6 +517,12 @@ def other_windows(session):
     """The app's visible windows other than its main one: a dialog would be here."""
     return [row for row in session.app_windows(only_visible=True)
             if row["hwnd"] != session.main_hwnd]
+
+
+def visible_titled(session, title):
+    """Is a visible window with this title in its name right now?"""
+    return any(title.lower() in (row["title"] or "").lower()
+               for row in session.app_windows(only_visible=True))
 
 
 def page_title(session, name, timeout=20):
@@ -626,23 +633,39 @@ def phase_no_models(session):
 
 
 def phase_real_use(session, pdf_path, out_dir):
-    """Home, the Convert PDF page, F1, Settings, and the Text to voice page."""
+    """Home, the Convert PDF window, F1, Settings, and the Text to voice window.
+
+    Convert PDF and Text to voice are windows of their own now, the way AYDP
+    opens its download box.  This phase drives that flow end to end: the input
+    window opens, hides while the work runs, a progress window takes its place,
+    a completion dialog ends it, and the input window comes back empty.  It also
+    checks the two deliberate differences: Escape asks before it discards, and
+    the main window is never hidden or disabled while a job runs.
+    """
     window = session.window
     session.dump(window, "home")
     session.wait_for_text("Spasht home", timeout=45)
     check_buttons(session, HOME_BUTTONS)
     walk_with_tab(session, HOME_BUTTONS)
 
-    # --- the Convert PDF page -------------------------------------------------
+    # --- the Convert PDF window ----------------------------------------------
     problem = session.focus(window)
     if problem is not None:
         raise Failed("the desktop will not give the keyboard to the window, so no "
                      "shortcut can be pressed: %s" % problem)
     window.type_keys("%1", pause=0.05)
-    page_title(session, "Convert PDF")
-    session.wait_for_text("Choose a PDF, then press Convert", timeout=20)
-    check_buttons(session, CONVERT_BUTTONS_EMPTY, minimum=2)
-    convert_button = next((b for b in session.buttons(window)
+    convert = session.wait_for_window("Convert PDF", timeout=25)
+    session.dump(convert, "convert-window")
+    session.assert_that("Convert PDF opens as a window of its own",
+                        "a separate window named Convert PDF",
+                        "convert pdf" in (convert.window_text() or "").lower(),
+                        convert.window_text())
+    session.assert_that("the main window stays open behind it",
+                        "the main window, still visible",
+                        window.is_visible(), window.window_text())
+    session.wait_for_text("Choose a PDF, then press Convert", timeout=20, window=convert)
+    check_buttons(session, CONVERT_BUTTONS_EMPTY, minimum=2, window=convert)
+    convert_button = next((b for b in session.buttons(convert)
                            if (b.window_text() or "").strip().lower().startswith("convert")),
                           None)
     session.assert_that("Convert is there but asleep until a PDF is chosen",
@@ -651,8 +674,8 @@ def phase_real_use(session, pdf_path, out_dir):
                         "missing" if convert_button is None
                         else "enabled=%s" % convert_button.is_enabled())
 
-    session.focus(window)
-    window.type_keys("^o", pause=0.05)
+    session.focus(convert)
+    convert.type_keys("^o", pause=0.05)
     file_dialog = session.wait_for_window("Choose a PDF", timeout=20)
     session.dump(file_dialog, "ctrl-o-file-dialog")
     edits = []
@@ -684,16 +707,27 @@ def phase_real_use(session, pdf_path, out_dir):
     session.record("the path can be typed into the dialog", str(pdf_path), typed)
     file_dialog.type_keys("{ENTER}", pause=0.05)
     time.sleep(1.0)
-    said = session.wait_for_text("Selected PDF", timeout=25)
+    said = session.wait_for_text("Selected PDF", timeout=25, window=convert)
     session.record("the chosen PDF is named in the status line", "Selected PDF: ...", said)
     session.assert_that("the button takes the file's own name", "the file name in the button",
-                        pdf_path.name.lower() in all_text(session).lower(), pdf_path.name)
+                        pdf_path.name.lower() in all_text(session, convert).lower(),
+                        pdf_path.name)
 
-    # --- a real conversion, watched while it happens --------------------------
-    session.focus(window)
-    window.type_keys("^{ENTER}", pause=0.05)
+    # --- a real conversion, watched in a progress window of its own -----------
+    session.focus(convert)
+    convert.type_keys("^{ENTER}", pause=0.05)
     progress = session.wait_for_window("Converting 1 file", timeout=30)
     session.dump(progress, "conversion-progress")
+    session.assert_that("the input window goes away while the work runs",
+                        "no visible Convert PDF window",
+                        not visible_titled(session, "Convert PDF"),
+                        window_table(session.app_windows()) or "")
+    session.assert_that("the main window is neither hidden nor disabled during the work",
+                        "the main window, visible and enabled",
+                        window.is_visible() and window.is_enabled(),
+                        "visible=%s enabled=%s"
+                        % (window.is_visible(), window.is_enabled()))
+
     list_box = None
     for attempt in (dict(control_type="List"), dict(auto_id="-31960", control_type="List")):
         try:
@@ -733,16 +767,40 @@ def phase_real_use(session, pdf_path, out_dir):
                         len(steps) >= 3, "%d steps: %r" % (len(steps), steps[:10]))
     session.assert_that("the steps name the page being read", "'Read page'",
                         "read page" in flat.lower(), flat[:200])
-    said = session.wait_for_text("Converted 1 file", timeout=90)
-    session.record("the status says what happened after the conversion",
-                   "a sentence naming the output file", said)
-    session.assert_that("the status gives the real path", "a .docx path",
-                        ".docx" in said.lower(), said)
+
+    done = session.wait_for_window(None, timeout=120, title_re=r"Conversion finished")
+    session.dump(done, "conversion-complete")
+    said = all_text(session, done)
+    session.assert_that("a completion dialog says what was made", "Converted 1 file",
+                        "converted 1 file" in said.lower(), said[:200])
+    session.assert_that("the progress window is gone once the work is done",
+                        "no Converting window",
+                        not visible_titled(session, "Converting"),
+                        window_table(session.app_windows()) or "")
     docx = sorted(Path(out_dir).glob("*.docx"))
     session.assert_that("a real Word file was written", "at least one .docx",
                         bool(docx), [str(p.name) for p in docx])
-    check_buttons(session, CONVERT_BUTTONS_SINGLE, minimum=4)
-    session.dump(window, "convert-page-after-conversion")
+
+    done.type_keys("{ENTER}", pause=0.05)
+    time.sleep(1.5)
+    back = session.wait_for_window("Convert PDF", timeout=25)
+    session.assert_that("the input window comes back when the dialog is dismissed",
+                        "Convert PDF, visible again",
+                        visible_titled(session, "Convert PDF"),
+                        window_table(session.app_windows()) or "")
+    session.assert_that("it comes back empty, ready for the next PDF",
+                        "Open a PDF to convert, with no chosen file",
+                        "open a pdf to convert" in all_text(session, back).lower(),
+                        all_text(session, back)[:200])
+
+    # Escape on an input window with nothing to lose closes it at once.
+    session.focus(back)
+    back.type_keys("{ESCAPE}", pause=0.05)
+    time.sleep(1.2)
+    session.assert_that("Escape on an empty input window closes it, with no question",
+                        "no Convert PDF window and no dialog",
+                        not visible_titled(session, "Convert PDF"),
+                        window_table(session.app_windows()) or "")
 
     # --- F1 is a page, not a dialog ------------------------------------------
     session.focus(window)
@@ -753,7 +811,7 @@ def phase_real_use(session, pdf_path, out_dir):
     session.assert_that("F1 lists the shortcuts", "Ctrl+Enter is in the list",
                         "Ctrl+Enter" in text, text[:200])
     window.type_keys("{ESCAPE}", pause=0.05)
-    page_title(session, "Convert PDF")
+    page_title(session, "Spasht")
 
     # --- Settings -------------------------------------------------------------
     session.focus(window)
@@ -791,22 +849,27 @@ def phase_real_use(session, pdf_path, out_dir):
                         not other_windows(session) and window.is_enabled(),
                         window_table(other_windows(session)) or "closed")
 
-    # --- the Text to voice page ----------------------------------------------
+    # --- the Text to voice window --------------------------------------------
     session.focus(window)
     window.type_keys("%2", pause=0.05)
-    page_title(session, "Text to voice")
-    session.wait_for_text("Type or paste text", timeout=20)
-    check_buttons(session, TTS_BUTTONS, minimum=3)
-    play = next((b for b in session.buttons(window)
+    speech = session.wait_for_window("Text to voice", timeout=25)
+    session.dump(speech, "tts-window")
+    session.assert_that("Text to voice opens as a window of its own",
+                        "a separate window named Text to voice",
+                        "text to voice" in (speech.window_text() or "").lower(),
+                        speech.window_text())
+    session.wait_for_text("Type or paste text", timeout=20, window=speech)
+    check_buttons(session, TTS_BUTTONS, minimum=3, window=speech)
+    play = next((b for b in session.buttons(speech)
                  if "play" in (b.window_text() or "").lower()), None)
     session.assert_that("Play is there but does nothing until there is audio",
                         "a Play button, disabled",
                         play is not None and not play.is_enabled(),
                         "missing" if play is None else "enabled=%s" % play.is_enabled())
 
-    session.focus(window)
-    window.type_keys("^{ENTER}", pause=0.05)
-    said = session.wait_for_text("Enter text to generate audio", timeout=20)
+    session.focus(speech)
+    speech.type_keys("^{ENTER}", pause=0.05)
+    said = session.wait_for_text("Enter text to generate audio", timeout=20, window=speech)
     session.record("Generate with an empty box asks for text", "a sentence asking for text",
                    said)
 
@@ -815,25 +878,25 @@ def phase_real_use(session, pdf_path, out_dir):
     for attempt in (dict(title_re="Text to speak.*", control_type="Edit"),
                     dict(control_type="Edit", found_index=0)):
         try:
-            candidate = window.child_window(**attempt)
+            candidate = speech.child_window(**attempt)
             if candidate.exists(timeout=2):
                 box = candidate
                 break
         except Exception:
             continue
     if box is None:
-        raise Failed("the page has no text box to type into")
+        raise Failed("the window has no text box to type into")
     try:
         box.click_input()
         box.type_keys(typed, with_spaces=True, pause=0.01)
     except Exception as exc:  # noqa: BLE001
         raise Failed("the text box could not be typed into: %s" % exc)
-    session.focus(window)
-    window.type_keys("^{ENTER}", pause=0.05)
-    said = session.wait_for_text("Model not found", timeout=90)
-    session.record("a missing speech model is said on the page, not in a popup",
+    session.focus(speech)
+    speech.type_keys("^{ENTER}", pause=0.05)
+    said = session.wait_for_text("Model not found", timeout=90, window=speech)
+    session.record("a missing speech model is said in the window, not in a popup",
                    "Model not found. Download Supertonic 3", said)
-    session.assert_that("nothing was opened on top of the page", "no dialog",
+    session.assert_that("nothing was opened on top of the window", "no dialog",
                         not other_windows(session),
                         window_table(other_windows(session)) or "none")
     try:
@@ -842,11 +905,54 @@ def phase_real_use(session, pdf_path, out_dir):
         still = box.window_text() or ""
     session.assert_that("the typed text is still there", "the sentence that was typed",
                         "test of the text to voice" in still.lower(), still[:80])
-    session.dump(window, "tts-page")
+
+    # --- Escape asks before it discards: the one difference from AYDP ---------
+    session.focus(speech)
+    speech.type_keys("{ESCAPE}", pause=0.05)
+    question = session.wait_for_window(None, timeout=20, title_re=r"Discard this")
+    session.dump(question, "discard-question")
+    words = all_text(session, question)
+    session.assert_that("Escape asks before it discards a typed text",
+                        "Do you really want to discard this?",
+                        "discard" in words.lower(), words[:200])
+    keep = _press_question_button(session, question, ("Keep it", "&Keep it", "No"))
+    session.assert_that("the question offers a way to keep the work", "a Keep it button",
+                        keep is not None, "missing")
+    time.sleep(1.0)
+    session.assert_that("Keep it leaves the window and the text alone",
+                        "Text to voice, still there, text still in it",
+                        visible_titled(session, "Text to voice")
+                        and "test of the text to voice" in all_text(session, speech).lower(),
+                        all_text(session, speech)[:200])
+
+    session.focus(speech)
+    speech.type_keys("{ESCAPE}", pause=0.05)
+    question = session.wait_for_window(None, timeout=20, title_re=r"Discard this")
+    discard = _press_question_button(session, question, ("Discard", "&Discard", "Yes"))
+    session.assert_that("the question offers a way to throw it away", "a Discard button",
+                        discard is not None, "missing")
+    time.sleep(1.5)
+    session.assert_that("Discard closes the input window",
+                        "no Text to voice window",
+                        not visible_titled(session, "Text to voice"),
+                        window_table(session.app_windows()) or "")
 
     phase_models(session)
     phase_whats_new(session)
     phase_updates(session)
+
+
+def _press_question_button(session, window, labels):
+    """Press the named button of a yes-or-no question, and say which one it was."""
+    for label in labels:
+        try:
+            button = window.child_window(title=label, control_type="Button")
+            if button.exists(timeout=1):
+                button.invoke()
+                return button
+        except Exception:
+            continue
+    return None
 
 
 def phase_models(session):

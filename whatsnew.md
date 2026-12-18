@@ -6,10 +6,24 @@ you like; the app reads it and shows it word for word.
 
 ## What's new
 
-The whole interface is one window with pages inside it. Home, Convert PDF, Text
-to voice, Download Models, Settings and What's New open in the same window, so
-nothing is left behind and Alt+Tab is never needed to find a page again. The
+Convert PDF and Text to voice now work the way Accessible YouTube Downloader Pro
+does, because that is the flow he asked for. Each opens in a window of its own.
+The main window stays open and usable behind it. When you press Convert or
+Generate, the window you started from goes away and a progress window takes its
+place: the percentage, the steps as they happen, and Stop. When the work ends
+the progress window closes, a dialog says what was made, and the window you
+started from comes back with its field focused and empty, ready for the next
+file or the next text. Nothing moves the keyboard by itself, and nothing is
+spoken over you.
+
+Home, Download Models, Settings and What's New are still pages in the main
+window, so nothing is left behind and Alt+Tab is never needed to find them. The
 window title says which page you are on.
+
+Escape asks before it throws work away: in an input window when there is a PDF
+chosen or a text typed, and in the progress window before a running job stops.
+Backspace does nothing anywhere in the app. Closing the main window while a job
+is running asks first.
 
 Settings is now a window of its own, laid out the way NVDA's own Settings is.
 Focus lands on the list of categories, Up and Down change the category at once

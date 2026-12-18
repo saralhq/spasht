@@ -132,7 +132,7 @@ def test_the_text_to_voice_page_goes_text_then_voice_then_language_then_generate
     try:
         frame.show_page("Text to voice")
         page = frame.pages["Text to voice"]
-        frame.Layout()
+        page.Layout()
         order = [page.text, page.voice, page.language, page.generate_button, page.play_button]
         heights = [control.GetPosition().y for control in order]
         assert heights == sorted(heights), heights

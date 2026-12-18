@@ -20,6 +20,7 @@ import wx
 
 from . import settings as settings_module
 from . import tts, voices
+from .dialogs import CompletionDialog, ProgressWindow
 from .shortcuts import button_caption
 from .widgets import (FocusableLabel, StatusControl, caption, describe_controls,
                       heading, labelled_button, show_menu)
@@ -43,6 +44,9 @@ class Page(wx.Panel):
     def __init__(self, parent, frame):
         super().__init__(parent)
         self.frame = frame
+        # Set when this page lives in a window of its own (see job_windows.py).
+        # A page in a window owns no key that closes it: the window does.
+        self.host = None
         self.sizer = wx.BoxSizer(wx.VERTICAL)
         self.SetSizer(self.sizer)
         self.status = StatusControl(self)
@@ -97,10 +101,16 @@ class Page(wx.Panel):
         show_menu(control, items)
 
     def on_char_hook(self, event) -> None:
-        """Escape and Backspace both go back, unless something is being edited."""
-        code = event.GetKeyCode()
-        if code in (wx.WXK_ESCAPE, wx.WXK_BACK):
-            if self.frame.handle_escape():
+        """Escape closes the window; Backspace does nothing, anywhere.
+
+        A page inside a job window leaves Escape to that window, which asks
+        before it throws anything away.  Backspace has no handler at all: a key
+        that deletes a chosen PDF or a typed text when it is pressed by mistake
+        is a key this app does not answer to.
+        """
+        if event.GetKeyCode() == wx.WXK_ESCAPE:
+            if self.host is not None:
+                event.Skip()
                 return
             self.frame.go_home(self)
             return
@@ -119,10 +129,10 @@ class HomePage(Page):
         self.sizer.Add(self.heading, 0, wx.ALL | wx.EXPAND, 12)
 
         self.convert_button = labelled_button(
-            self, "&Convert PDF\tAlt+1", "Convert PDF. Opens the Convert PDF page.")
+            self, "&Convert PDF\tAlt+1", "Convert PDF. Opens the Convert PDF window.")
         self.voice_button = labelled_button(
             self, "Convert your &text into natural voice\tAlt+2",
-            "Convert your text into natural voice. Opens the text to voice page.")
+            "Convert your text into natural voice. Opens the Text to voice window.")
         self.models_button = labelled_button(
             self, "&Download Models\tAlt+3",
             "Download Models. Opens the Download Models page.")
@@ -149,7 +159,7 @@ class HomePage(Page):
 
     def menu_items(self):
         return [
-            ("&Convert PDF\tAlt+1", "Open the Convert PDF page",
+            ("&Convert PDF\tAlt+1", "Open the Convert PDF window",
              lambda: self.frame.show_page("Convert PDF")),
             ("Convert PDF and document and text into &audio\tAlt+2",
              "Make audio from a PDF, a document, a text file or typed text",
@@ -173,6 +183,7 @@ class TtsPage(Page):
         self.audio_key = None
         self.generating = False
         self._cancel = False
+        self._window = None
         self._temp_dir: Path | None = None
         self._saved_path: Path | None = None
         self._missing_label = None
@@ -307,6 +318,10 @@ class TtsPage(Page):
     def _on_text_key(self, event):
         code = event.GetKeyCode()
         if code == wx.WXK_ESCAPE:
+            if self.host is not None:
+                # The window asks before it throws a typed text away.
+                event.Skip()
+                return
             # Out of the box, onto the first control.  Nothing typed is ever
             # lost, and Escape is still the way back to the home page.
             self.generate_button.SetFocus()
@@ -417,13 +432,23 @@ class TtsPage(Page):
         speed = float(self.frame.settings.get("speed", 1.0))
         steps = int(self.frame.settings.get("steps", 8))
         label = self.current_language_label()
-        self.say("Generating audio%s" % (" in %s" % label if label else ""))
+
+        # The job gets a window of its own, the way AYDP shows a download: this
+        # box goes away, the progress window takes its place, and the main
+        # window is left open and usable underneath.
+        window = ProgressWindow(self.frame, "Making audio%s"
+                                % (" in %s" % label if label else ""),
+                                on_cancel=self._mark_cancelled)
+        self._window = window
+        if self.host is not None:
+            self.host.start_job()
+        window.Show()
 
         def on_piece(path, index, total):
             wx.CallAfter(self._piece_ready, path, index, total)
 
         def progress(fraction, message):
-            wx.CallAfter(self._progress, message)
+            wx.CallAfter(window.step, message)
 
         def work():
             try:
@@ -451,9 +476,9 @@ class TtsPage(Page):
         if index == 1:
             self._set_play_label("Pause")
 
-    def _progress(self, message):
-        self.status.set_text(message)
-        self.frame.say(message, speak=False)
+    def _mark_cancelled(self) -> None:
+        """The progress window's Stop, or its Escape once the question is yes."""
+        self._cancel = True
 
     def _generation_ended(self) -> None:
         """The worker thread is gone.  Nothing may be left waiting for it."""
@@ -468,17 +493,27 @@ class TtsPage(Page):
             message = "%s %s" % (message, held)
         self.generate_button.Enable(True)
         self.say(message)
+        window = self._take_window()
+        if window is not None:
+            try:
+                window.fail(message, close=True)
+            except Exception:
+                pass
         # Said in a window as well: a status line is silent to a screen reader,
         # and a failure the user never hears looks like nothing happening.
-        with wx.MessageDialog(self, message, "Audio not generated",
-                              wx.OK | wx.ICON_ERROR) as dialog:
-            dialog.ShowModal()
-        self.generate_button.SetFocus()
+        if not getattr(self.frame, "automated", False):
+            with wx.MessageDialog(self.host or self.frame, message,
+                                  "Audio not generated",
+                                  wx.OK | wx.ICON_ERROR) as dialog:
+                dialog.ShowModal()
+        self._return_to_input(clear=False)
 
     def _done(self, result):
         self.generating = False
         self.generate_button.Enable(True)
         self.frame.player.finish_run()
+        automated = getattr(self.frame, "automated", False)
+        window = self._take_window()
         if getattr(result, "cancelled", False):
             self.audio_path = None
             self.audio_key = None
@@ -486,12 +521,20 @@ class TtsPage(Page):
             self._clean_temp()
             self._set_play_label("Play")
             held = self.frame.registry.release("supertonic-3", finished_ok=False)
-            self.say("Stopped generating audio. The text is still here.%s"
-                     % (" " + held if held else ""))
-            self.generate_button.SetFocus()
+            sentence = ("Stopped generating audio. The text is still here.%s"
+                        % (" " + held if held else ""))
+            self.say(sentence)
+            if window is not None:
+                try:
+                    window.finish("Stopped. The text is still here.", close=True)
+                except Exception:
+                    pass
+            self._return_to_input(clear=False)
             return
         if not getattr(result, "pieces", 0) or not Path(result.path).exists():
             # The run came back with nothing: say so instead of pretending.
+            # The window goes back first, or _failed has nothing to close.
+            self._window = window
             self._failed("The audio was not written. Nothing came out of the "
                          "speech engine, so there is no file to play.")
             return
@@ -502,9 +545,67 @@ class TtsPage(Page):
         self.play_button.Enable(True)
         self._set_play_label("Pause" if self.frame.player.playing else "Play")
         self.frame.refresh_menu()
-        self.say("Audio ready. Press Play to hear it, or press Generate again to "
-                 "save it as an MP3.%s" % (" " + held if held else ""))
-        self.generate_button.SetFocus()
+        sentence = ("Audio ready. Press Play to hear it, or Save to MP3 to keep it.%s"
+                    % (" " + held if held else ""))
+        self.say(sentence)
+        if window is not None:
+            # Gone before the dialog appears, the same order AYDP uses.
+            try:
+                window.finish("Audio ready.", close=True)
+            except Exception:
+                pass
+        if not automated:
+            # AYDP's completion dialog, with this job's own two answers: open
+            # the audio, or open the folder it is in.
+            dialog = CompletionDialog(
+                self.host or self.frame, "Audio ready", sentence,
+                file_path=self.audio_path,
+                folder_path=Path(self.frame.output_dir))
+            dialog.ShowModal()
+            dialog.Destroy()
+        self._return_to_input(clear=True)
+
+    # ------------------------------------------------------- the job window
+    def _take_window(self):
+        window = getattr(self, "_window", None)
+        self._window = None
+        return window
+
+    def _return_to_input(self, clear: bool) -> None:
+        """The same return as AYDP's download box.
+
+        The window comes back, the box the job came from takes the keyboard,
+        and on success it is empty, ready for the next text.  The audio that
+        was made is kept: Play and Save still work on it.
+        """
+        if self.host is not None:
+            self.host.finish_job()
+        if clear:
+            self.reset_after_job()
+        else:
+            self.generate_button.SetFocus()
+
+    def has_input(self) -> bool:
+        """Something typed here would be lost if the window just closed."""
+        return bool(self.text.GetValue().strip())
+
+    def reset_after_job(self) -> None:
+        """An empty box and the keyboard in it; the audio that was made stays.
+
+        ChangeValue, not SetValue: the text changed by the app is not the user
+        editing it, and it must not mark the audio that was just made as stale.
+        """
+        self.text.ChangeValue("")
+        self.text.SetFocus()
+
+    def shortcuts(self):
+        """This window's own key table: a window carries its own accelerators."""
+        return [
+            (wx.ACCEL_CTRL, wx.WXK_RETURN, self.on_generate),
+            (wx.ACCEL_CTRL, ord("P"), self.on_play),
+            (wx.ACCEL_CTRL, ord("S"), self.on_save),
+            (wx.ACCEL_NORMAL, wx.WXK_DELETE, self.on_delete),
+        ]
 
     # ----------------------------------------------------------------- play
     def _set_play_label(self, word: str) -> None:

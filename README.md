@@ -66,15 +66,23 @@ The path is worked out from where the exe really sits, not from the current work
    first-run popup: press **Download Models** (`Alt+3`) when you want them. The
    OCR models are about 89 MB and the speech model about 400 MB, each downloaded
    once, and after that no internet is needed.
-3. Press **Convert PDF**, then **Open a PDF to convert** (`Ctrl+O`).
-4. Press **Convert** (`Ctrl+Enter`). Progress is spoken and shown, step by step.
-5. Press **Listen** (`Ctrl+L`) to open the document's text in **Text to voice**,
-   where **Generate** (`Ctrl+Enter`) speaks it and a second **Generate** saves it
-   as an MP3.
+3. Press **Convert PDF** (`Alt+1`). It opens a window of its own, the way
+   Accessible YouTube Downloader Pro opens its download box, and the main window
+   stays open and usable behind it. Press **Open a PDF to convert** (`Ctrl+O`).
+4. Press **Convert** (`Ctrl+Enter`). The window you chose the PDF in goes away
+   and a progress window takes its place: the percentage, the steps such as
+   "Read page 4 of 20", and **Stop**. The main window is still usable while it
+   runs.
+5. When the work ends a dialog says what was made, with **Open the file** and
+   **Open the folder**. Dismiss it and the window you started from comes back,
+   empty, with the keyboard on **Open a PDF to convert**.
+6. Press **Listen** (`Ctrl+L`) to open the document's text in **Text to voice**,
+   a window of its own, where **Generate** (`Ctrl+Enter`) speaks it and
+   **Save to MP3** (`Ctrl+S`) keeps it.
 
 The window is laid out to be read rather than looked at. Focus opens on a label that says how to drive the window. Every button has its shortcut in its name, so it is announced as `Convert Tab Ctrl+Enter`. The chosen files are one flat list, read one per line. Progress is a list of steps such as "Read page 4 of 20", so any part of it can be re-read, and each change is also written to the status line and spoken.
 
-Keys: `Alt` for the menu bar, `Tab` and `Shift+Tab` to move, `Delete` to remove the selected file, `Escape` to cancel a conversion, `F1` for the full list of shortcuts.
+Keys: `Alt` for the menu bar, `Tab` and `Shift+Tab` to move, `Delete` to remove the selected file, `F1` for the full list of shortcuts. `Escape` closes the window you are in, and asks before it throws work away: a chosen PDF, a typed text, or a job that is still running. `Backspace` does nothing anywhere in the app. Closing the main window while a job runs asks first.
 
 ### From the command line
 

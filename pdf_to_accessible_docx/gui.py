@@ -28,6 +28,7 @@ import wx
 from . import __version__, paths, reader, settings as settings_module, tts, update
 from . import models as models_module
 from .dialogs import AudioSourceDialog, CompletionDialog, ProgressWindow
+from .job_windows import JobWindow
 from .pages import HomePage, TtsPage
 from .pages_convert import ConvertPage, ModelsPage, ShortcutsPage, WhatsNewPage
 from .settings_dialog import SettingsDialog
@@ -38,7 +39,10 @@ FEEDBACK_EMAIL = "kumawatabhishek755@gmail.com"
 ISSUES_URL = "https://github.com/saralhq/spasht/issues"
 SOURCE_URL = "https://github.com/saralhq/spasht"
 
-PAGE_CLASSES = (HomePage, ConvertPage, TtsPage, ModelsPage, WhatsNewPage, ShortcutsPage)
+# The pages the main window shows.  Convert PDF and Text to voice are not
+# among them: each is a job's own window, opened from the main window, the way
+# Accessible YouTube Downloader Pro opens its download box.
+PAGE_CLASSES = (HomePage, ModelsPage, WhatsNewPage, ShortcutsPage)
 
 ID_SETTINGS = wx.NewIdRef()
 ID_MODELS = wx.NewIdRef()
@@ -100,6 +104,13 @@ class MainFrame(wx.Frame):
             self.pages[page.name] = page
             page.Bind(wx.EVT_CHAR_HOOK, page.on_char_hook)
 
+        # One window per job, made once and reused, so the audio it is playing
+        # and the PDFs it has chosen survive a trip to the main window and back.
+        self.convert_window = JobWindow(self, ConvertPage, "Convert PDF")
+        self.speech_window = JobWindow(self, TtsPage, "Text to voice")
+        self.pages["Convert PDF"] = self.convert_window.page
+        self.pages["Text to voice"] = self.speech_window.page
+
         self._build_accelerators()
         self.show_page("Home")
         self._whats_new_timer = wx.CallLater(1200, self._show_whats_new_once)
@@ -113,6 +124,12 @@ class MainFrame(wx.Frame):
 
     # ---------------------------------------------------------------- pages
     def show_page(self, name: str) -> None:
+        if name == "Convert PDF":
+            self.open_job_window(self.job_window("Convert PDF"))
+            return
+        if name == "Text to voice":
+            self.open_job_window(self.job_window("Text to voice"))
+            return
         page = self.pages.get(name)
         if page is None:
             return
@@ -145,23 +162,55 @@ class MainFrame(wx.Frame):
         if page is not self.pages["Home"]:
             self.show_page("Home")
 
+    def job_window(self, name: str):
+        """The window for one job, made again if the user closed the last one."""
+        if name == "Convert PDF":
+            if self.convert_window is None:
+                self.convert_window = JobWindow(self, ConvertPage, "Convert PDF")
+                self.pages["Convert PDF"] = self.convert_window.page
+            return self.convert_window
+        if name == "Text to voice":
+            if self.speech_window is None:
+                self.speech_window = JobWindow(self, TtsPage, "Text to voice")
+                self.pages["Text to voice"] = self.speech_window.page
+            return self.speech_window
+        return None
+
+    def job_window_closed(self, window) -> None:
+        """Forget a job window the user closed, so the next one is a new one."""
+        if window is self.convert_window:
+            self.convert_window = None
+            self.pages.pop("Convert PDF", None)
+        elif window is self.speech_window:
+            self.speech_window = None
+            self.pages.pop("Text to voice", None)
+
+    def open_job_window(self, window) -> None:
+        """Show a job's own window.  The main window is not hidden or disabled.
+
+        Nothing here moves the keyboard by itself: the window is shown and
+        Windows gives it the focus, which is what AYDP's download box does.  A
+        screen reader that is talked over by a program setting focus is a
+        screen reader the user cannot use.
+        """
+        if window is None:
+            return
+        window.Show()
+        window.Raise()
+
+    def active_page(self):
+        """The page the keyboard is on: a job window's, or the one in front."""
+        for window in (self.speech_window, self.convert_window):
+            try:
+                if window is not None and window.IsShown() and window.IsActive():
+                    return window.page
+            except Exception:
+                continue
+        return self.current_page
+
     def open_text_in_tts(self, text: str, source: str = "") -> None:
         self.show_page("Text to voice")
         self.pages["Text to voice"].open_source_text(text, source)
-
-    def handle_escape(self) -> bool:
-        """True when the page stopped a job instead of leaving."""
-        page = self.current_page
-        if isinstance(page, TtsPage) and page.generating:
-            page._cancel = True
-            self.say("Stopping the audio.")
-            return True
-        if isinstance(page, ConvertPage) and page.busy:
-            dialog = getattr(page, "_dialog", None)
-            if dialog is not None:
-                dialog._on_cancel()
-            return True
-        return False
 
     # ---------------------------------------------------------------- words
     def say(self, message: str, speak: bool = True) -> None:
@@ -266,8 +315,8 @@ class MainFrame(wx.Frame):
         self.Bind(wx.EVT_MENU, lambda _event: self.show_page("Download Models"), id=ID_HOME_3)
 
     def _ask(self, what: str) -> None:
-        """Send a shortcut to the control on this page that owns it."""
-        page = self.current_page
+        """Send a shortcut to the control on the page the keyboard is on."""
+        page = self.active_page()
         if page is None:
             return
         table = {
@@ -712,6 +761,12 @@ class MainFrame(wx.Frame):
                 self._whats_new_timer.Stop()
         except Exception:
             pass
+        # The main window is going away: the job windows go with it, and nobody
+        # is there to answer a discard question.
+        for window in (getattr(self, "convert_window", None),
+                       getattr(self, "speech_window", None)):
+            if window is not None:
+                window.close_quietly()
         try:
             self.player.close()
         except Exception:
@@ -726,20 +781,29 @@ class MainFrame(wx.Frame):
             pass
 
     def on_close(self, _event=None):
-        busy = False
-        page = self.pages.get("Convert PDF")
-        if page is not None and page.busy:
-            busy = True
-        if busy:
+        running = self._running_job()
+        if running:
             with wx.MessageDialog(
-                    self, "A conversion is still running. Closing now stops it.",
-                    "Still converting", wx.YES_NO | wx.ICON_QUESTION) as dialog:
-                dialog.SetYesNoLabels("Stop and close", "Keep converting")
+                    self, "%s. Closing now stops it." % running,
+                    "Still working", wx.YES_NO | wx.ICON_QUESTION) as dialog:
+                dialog.SetYesNoLabels("Stop and close", "Keep it running")
                 if dialog.ShowModal() != wx.ID_YES:
                     return
         self.settings["output_dir"] = str(self.output_dir)
         self.save_settings()
         self.shutdown()
+
+    def _running_job(self):
+        """What is still running, in the words the close question uses."""
+        for window, sentence in (
+                (self.convert_window, "A conversion is still running"),
+                (self.speech_window, "Audio is still being generated")):
+            if window is None:
+                continue
+            key = "busy" if window is self.convert_window else "generating"
+            if getattr(window.page, key, False):
+                return sentence
+        return ""
 
     # ------------------------------------------------------------ automation
     def conversion_finished(self, done) -> None:

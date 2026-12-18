@@ -41,7 +41,7 @@ def application_menu(page):
     different things on two pages.
     """
     return [
-        ("&Convert PDF\tAlt+1", "Open the Convert PDF page",
+        ("&Convert PDF\tAlt+1", "Open the Convert PDF window",
          lambda: page.frame.show_page("Convert PDF")),
         ("Convert PDF and document and text into &audio\tAlt+2",
          "Make audio from a PDF, a document, a text file or typed text",
@@ -148,7 +148,8 @@ class ConvertPage(Page):
             self.open_button.SetFocus()
 
     def _on_list_key(self, event):
-        if event.GetKeyCode() in (wx.WXK_DELETE, wx.WXK_BACK):
+        """Delete removes the chosen PDF; Backspace has no handler here."""
+        if event.GetKeyCode() == wx.WXK_DELETE:
             self.on_delete()
         elif event.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
             self.on_convert()
@@ -211,10 +212,11 @@ class ConvertPage(Page):
 
     # ---------------------------------------------------------------- convert
     def on_convert(self, _event=None):
-        if self.busy or not self.files:
-            if not self.files:
-                self.say("Choose a PDF first, with Open a PDF to convert.")
-                self.open_button.SetFocus()
+        if self.busy:
+            return
+        if not self.files:
+            self.say("Choose a PDF first, with Open a PDF to convert.")
+            self.open_button.SetFocus()
             return
         if not self.frame.registry.installed("indra-ocr"):
             if getattr(self.frame, "automated", False):
@@ -233,12 +235,15 @@ class ConvertPage(Page):
         self.convert_button.Enable(False)
         self.listen_button.Enable(False)
         targets = self._targets()
-        # The window does not block the app: the page stays usable while the
-        # work runs, and _finished is what puts everything back afterwards.
-        window = ProgressWindow(self, "Converting %d file%s" % (
+        # A window of its own for the work, the way AYDP shows a download: this
+        # one goes away until it is over, and the main window stays open and
+        # usable underneath.  _finished is what puts everything back.
+        window = ProgressWindow(self.frame, "Converting %d file%s" % (
             len(targets), "" if len(targets) == 1 else "s"),
             on_cancel=self._mark_cancelled)
         self._dialog = window
+        if self.host is not None:
+            self.host.start_job()
         window.Show()
         threading.Thread(target=self._worker, args=(window, targets), daemon=True).start()
 
@@ -307,8 +312,10 @@ class ConvertPage(Page):
 
         trace("converted %d, failed %d" % (len(done), len(problems)))
         automated = getattr(self.frame, "automated", False)
+        # The progress window goes before the dialog appears, the same order
+        # AYDP uses: the job is over, and there is nothing left to watch.
         try:
-            dialog.finish(message, close=automated)
+            dialog.finish(message, close=True)
         except Exception:
             pass
         self.say(message, speak=False)
@@ -320,18 +327,46 @@ class ConvertPage(Page):
             # What was made, then the two things worth doing with it.  Close is
             # the default, so Enter finishes the job.
             confirmation = CompletionDialog(
-                self, "Conversion finished", message,
+                self.host or self.frame, "Conversion finished", message,
                 file_path=(done[-1].output_path if done else None),
                 folder_path=Path(self.frame.output_dir))
             confirmation.ShowModal()
             confirmation.Destroy()
-        try:
-            dialog._destroy()
-        except Exception:
-            pass
         self._dialog = None
-        self.convert_button.SetFocus()
+        # The same return as AYDP's download box: the window comes back, and the
+        # file it came from is gone, so the next PDF starts from an empty list.
+        if self.host is not None:
+            self.host.finish_job()
+        self.reset_after_job(done=bool(done))
         self.frame.conversion_finished(done)
+
+    def has_input(self) -> bool:
+        """A chosen PDF would be lost if the window just closed."""
+        return bool(self.files)
+
+    def reset_after_job(self, done: bool = True) -> None:
+        """An empty list and the keyboard on the button that fills it.
+
+        A conversion that worked leaves nothing to convert again: the file is
+        in the output folder, and Listen still opens it.  A conversion that
+        failed keeps its PDFs, so the user can try again without choosing them.
+        """
+        if done:
+            self.files = []
+            self._set_state()
+            self.open_button.SetFocus()
+            return
+        self.convert_button.SetFocus()
+
+    def shortcuts(self):
+        """This window's own key table: a window carries its own accelerators."""
+        return [
+            (wx.ACCEL_CTRL, ord("O"), lambda: self.on_open(False)),
+            (wx.ACCEL_CTRL | wx.ACCEL_SHIFT, ord("O"), lambda: self.on_open(True)),
+            (wx.ACCEL_CTRL, wx.WXK_RETURN, self.on_convert),
+            (wx.ACCEL_CTRL, ord("L"), self.on_listen),
+            (wx.ACCEL_NORMAL, wx.WXK_DELETE, self.on_delete),
+        ]
 
     def on_listen(self, _event=None):
         if self.last_output is None or not Path(self.last_output).exists():
