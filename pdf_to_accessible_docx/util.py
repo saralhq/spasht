@@ -34,9 +34,19 @@ _NOT_ALLOWED = re.compile("[^%s]" % "".join(
     for low, high in ALLOWED_RANGES))
 
 
+# Line breaks and the other control characters a text layer uses to lay itself
+# out are not evidence about the page.  pypdfium2 writes every line break as
+# "\r\n", so a counter that strips "\n" but not "\r" finds one illegal
+# character per line and calls a perfectly good layer a broken one: every page
+# with two or more lines was then re-OCR'd, which damaged digital Hindi and
+# made a long book take minutes instead of seconds.
+_CONTROL = re.compile("[\x00-\x08\x0b-\x1f\x7f]")
+
+
 def unwritable_chars(text):
     """How many characters of this text could not belong to any real page."""
-    return len(_NOT_ALLOWED.findall((text or "").replace("\n", "").replace("\t", "")))
+    cleaned = (text or "").replace("\n", "").replace("\t", "")
+    return len(_NOT_ALLOWED.findall(_CONTROL.sub("", cleaned)))
 
 
 def clean_inline(s):

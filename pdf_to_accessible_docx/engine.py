@@ -13,6 +13,7 @@ Two jobs live here:
 from __future__ import annotations
 
 import os
+import re
 import threading
 import time
 import weakref
@@ -386,14 +387,72 @@ def _snapshot_path() -> Path:
 
 BROKEN_LAYER_MIN = 2
 
+# A legacy Devanagari font is one of these, or a subset of one.  The visible page
+# is Hindi and the text layer is ASCII, so nothing in the characters says so; the
+# font name does.
+LEGACY_FONT_NAMES = ("kruti", "devlys", "dev lys", "chanakya", "aakruti",
+                     "akruti", "shree-dev", "shreedev", "walkman", "agra",
+                     "krishna", "sanskrit99", "richa", "shivaji")
 
-def broken_text_layer(text):
+_DEVANAGARI = re.compile("[\u0900-\u097f]")
+_ASCII_WORD = re.compile(r"[A-Za-z]{4,}")
+_VOWELS = set("aeiouyAEIOUY")
+# Characters a Kruti Dev layer puts inside words and English never does.
+_KRUTI_MARKS = set("{}[];<>|\\")
+
+
+def _legacy_font(fonts):
+    for name in fonts or ():
+        low = name.lower()
+        if any(tag in low for tag in LEGACY_FONT_NAMES):
+            return True
+    return False
+
+
+def _odd_token(token):
+    """Does this word look like a legacy font's spelling rather than a real word?"""
+    if not token or token.startswith(("http", "www", "//")):
+        return False
+    if any(ch in _KRUTI_MARKS for ch in token):
+        return True
+    core = token.strip(".,;:!?'\"()[]{}<>")
+    if any(ch in ":;" for ch in core) or "." in core:
+        return True
+    letters = [ch for ch in token if ch.isalpha()]
+    return len(letters) >= 4 and not (_VOWELS & set(letters))
+
+
+def _ascii_gibberish(text):
+    """Is this ASCII text that no English page would ever say?
+
+    A Kruti Dev layer reads "Hkkjr ljdkj" where the page says "भारत सरकार":
+    the letters are Latin, the words are not English.  Two things give it away:
+    the mapping puts punctuation inside words ("laj{k.k", "ifjp;"), and it
+    writes long runs of consonants where English writes vowels.  One such word
+    proves nothing, so this asks for a share of them.
+    """
+    if not text or _DEVANAGARI.search(text):
+        return False
+    tokens = [token for token in text.split() if any(ch.isalpha() for ch in token)]
+    if len(tokens) < 3:
+        return False
+    odd = sum(1 for token in tokens if _odd_token(token))
+    return odd >= 2 and odd >= 0.2 * len(tokens)
+
+
+def broken_text_layer(text, fonts=()):
     """True when this text layer is a legacy font's broken character map.
 
     A layer full of characters a Hindi or English page cannot contain is not
-    reading the page; it is reading the font's character map.
+    reading the page; it is reading the font's character map.  Characters are
+    the first test, the font's own name the second, and the third is the shape
+    of the text itself, because a Kruti Dev layer is all legal ASCII.
     """
-    return unwritable_chars(text) >= BROKEN_LAYER_MIN
+    if unwritable_chars(text) >= BROKEN_LAYER_MIN:
+        return True
+    if _legacy_font(fonts):
+        return True
+    return _ascii_gibberish(text)
 
 
 class IndraEngine:
@@ -434,7 +493,8 @@ class IndraEngine:
         for index, page in self._converter().convert(str(pdf_path), **kwargs):
             if getattr(page, "source", "") in ("text", "hybrid"):
                 try:
-                    if broken_text_layer(self._layer_text(pdf_path, index)):
+                    layer = self._layer_text(pdf_path, index)
+                    if broken_text_layer(layer, self._layer_fonts(pdf_path, index)):
                         reread = self._ocr_page(pdf_path, index)
                         if reread is not None:
                             page = reread
@@ -457,6 +517,12 @@ class IndraEngine:
         page = self._document(pdf_path)[index]
         textpage = page.get_textpage()
         return textpage.get_text_bounded()
+
+    def _layer_fonts(self, pdf_path, index):
+        """The font names this page's text layer is set in."""
+        from .textlayer import pdf_page_fonts
+
+        return pdf_page_fonts(pdf_path, index)
 
     def _ocr_page(self, pdf_path, index):
         """Read one page from its picture, ignoring the text layer entirely."""
