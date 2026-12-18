@@ -976,6 +976,19 @@ def _press_question_button(session, window, labels):
     return None
 
 
+def select_row(list_control, index):
+    """Select one row of a list, the way a screen reader's own selection works."""
+    items = list_control.children(control_type="ListItem")
+    if index >= len(items):
+        raise Failed("the list has %d rows, so there is no row %d"
+                     % (len(items), index + 1))
+    try:
+        items[index].select()
+    except Exception:
+        items[index].click_input()
+    time.sleep(0.8)
+
+
 def phase_models(session):
     """The rows, their states, About, and which action each row offers."""
     window = session.window
@@ -996,9 +1009,7 @@ def phase_models(session):
     lists = []
     try:
         lists = list(window.descendants(control_type="List"))
-        lists[0].click_input()
-        lists[0].type_keys("{HOME}", pause=0.05)
-        time.sleep(0.4)
+        select_row(lists[0], 0)
     except Exception as exc:  # noqa: BLE001
         print("  could not select the first row: %s" % exc, flush=True)
     about = next((b for b in session.buttons(window)
@@ -1026,14 +1037,10 @@ def phase_models(session):
     session.assert_that("an installed row offers Delete Model", "Delete Model",
                         any(name.lower().startswith("delete model") for name in names), names)
     try:
-        # A click lands in the middle of the list, which is its last row, and
-        # the last row says "coming soon" and hides both buttons.  Start from
-        # the first row, then step down once.
-        lists[0].set_focus()
-        lists[0].type_keys("{HOME}", pause=0.05)
-        time.sleep(0.4)
-        lists[0].type_keys("{DOWN}", pause=0.05)
-        time.sleep(0.8)
+        # The row is selected through UI Automation, not with arrow keys: a
+        # click lands in the middle of the list and the keyboard does not
+        # always reach it from this desktop.
+        select_row(lists[0], 1)
     except Exception as exc:  # noqa: BLE001
         print("  could not move to the second row: %s" % exc, flush=True)
     names = [(b.window_text() or "").strip() for b in session.buttons(window)]
