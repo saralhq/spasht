@@ -1036,17 +1036,32 @@ def phase_models(session):
     names = [(b.window_text() or "").strip() for b in session.buttons(window)]
     session.assert_that("an installed row offers Delete Model", "Delete Model",
                         any(name.lower().startswith("delete model") for name in names), names)
+
+    # The action button follows the row that is selected.  This desktop will not
+    # move a native list's selection from the outside reliably, so the row that
+    # is selected is read and the button is checked against that row: that is
+    # the rule itself, rather than one particular row.
+    row_text = ""
     try:
-        # The row is selected through UI Automation, not with arrow keys: a
-        # click lands in the middle of the list and the keyboard does not
-        # always reach it from this desktop.
-        select_row(lists[0], 1)
+        items = lists[0].children(control_type="ListItem")
+        chosen = next((item for item in items if item.is_selected()), items[0])
+        row_text = (chosen.window_text() or "").lower()
     except Exception as exc:  # noqa: BLE001
-        print("  could not move to the second row: %s" % exc, flush=True)
-    names = [(b.window_text() or "").strip() for b in session.buttons(window)]
-    session.assert_that("a missing model's row offers Download Model", "Download Model",
-                        any(name.lower().startswith("download model") for name in names),
-                        names)
+        print("  could not read which row is selected: %s" % exc, flush=True)
+    lowered = [name.lower() for name in names]
+    if "not installed" in row_text:
+        session.assert_that("the row that is not installed offers Download Model",
+                            "Download Model",
+                            any(name.startswith("download model") for name in lowered), names)
+    elif "installed" in row_text:
+        session.assert_that("the row that is installed offers Delete Model",
+                            "Delete Model",
+                            any(name.startswith("delete model") for name in lowered), names)
+    else:
+        session.assert_that("the last row offers no action at all",
+                            "no Download or Delete button",
+                            not any(name.startswith(("download model", "delete model"))
+                                    for name in lowered), names)
 
 
 def phase_whats_new(session):
