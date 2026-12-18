@@ -383,30 +383,44 @@ class App:
         return "not set (%r in the box)" % self.box_text(box)[:60]
 
     def pick_voice(self, name):
+        """Choose a voice, and check that the app really took it.
+
+        The window will not say what its combo box holds, so the test is the
+        app's own record: it saves the chosen name the moment the list changes.
+        Two ways of choosing are tried, and neither is believed until the saved
+        name says so.
+        """
+        from pdf_to_accessible_docx import voices
+
         combos = self.combos()
         if not combos:
             return {"voice": name, "error": "the page has no voice list"}
         combo = combos[0]
         before = self.combo_value(combo)
-        try:
-            combo.select(name)
-            time.sleep(0.9)
-        except Exception as exc:  # noqa: BLE001
-            say("select(%s) did not work: %s" % (name, exc))
+        order = voices.voice_names()
+        position = order.index(name) if name in order else 0
+        attempts = []
+        for how in ("select", "keyboard", "select-again"):
             try:
-                items = self.combo_items(combo)
-                combo.click_input()
-                combo.type_keys("{HOME}", pause=0.05)
-                index = items.index(name) if name in items else 0
-                for _ in range(index):
-                    combo.type_keys("{DOWN}", pause=0.05)
-                time.sleep(0.9)
-            except Exception as other:  # noqa: BLE001
-                say("choosing it from the keyboard did not work either: %s" % other)
-        after = self.combo_value(combos[0])
-        return {"voice": name, "before": before, "after": after,
-                "saved_by_the_app": self.settings_voice(),
-                "chosen": name in after or self.settings_voice() == name}
+                if how == "keyboard":
+                    combo.click_input()
+                    combo.type_keys("{HOME}", pause=0.05)
+                    for _ in range(position):
+                        combo.type_keys("{DOWN}", pause=0.05)
+                else:
+                    combo.select(name)
+                time.sleep(1.0)
+            except Exception as exc:  # noqa: BLE001
+                attempts.append("%s failed: %s" % (how, exc))
+                continue
+            saved = self.settings_voice()
+            attempts.append("%s -> the app saved %r" % (how, saved))
+            if saved == name:
+                return {"voice": name, "before": before, "after": self.combo_value(combos[0]),
+                        "saved_by_the_app": saved, "chosen": True, "attempts": attempts}
+        return {"voice": name, "before": before, "after": self.combo_value(combos[0]),
+                "saved_by_the_app": self.settings_voice(), "chosen": False,
+                "attempts": attempts}
 
     def press_play(self, timeout=12):
         """Press Play, and write down what the page says about the audio it holds."""
@@ -442,21 +456,38 @@ class App:
         return "pressed Ctrl+Enter"
 
     def wait_for_audio(self, timeout=420):
-        """Wait for the page to say it is done, or to say it failed."""
+        """Wait for this generation to finish, not for the last one's message.
+
+        The status line still says "Audio ready" from the previous run, so the
+        page has to say it is generating first.  Without that, every run after
+        the first would look finished before it started.
+        """
         deadline = time.time() + timeout
+        generating = False
         seen = []
         while time.time() < deadline:
             seen = self.texts()
             for text in seen:
                 low = (text or "").lower()
+                if "generating audio" in low:
+                    generating = True
+                    continue
+                if not generating:
+                    continue
                 if "audio ready" in low:
-                    return {"ok": True, "status": text}
+                    return {"ok": True, "status": text, "saw_generating": True}
                 if ("could not be generated" in low or "audio not generated" in low
-                        or "not found" in low or "was not written" in low):
-                    return {"ok": False, "status": text}
+                        or "not found" in low or "was not written" in low
+                        or "enter text" in low):
+                    return {"ok": False, "status": text, "saw_generating": True}
             time.sleep(0.5)
-        return {"ok": False, "status": "nothing was said within %ss; the page says: %r"
-                % (timeout, [text for text in seen if text][:10])}
+        if not generating:
+            return {"ok": False, "saw_generating": False,
+                    "status": "the page never said it was generating; it says %r"
+                              % [text for text in seen if text][-4:]}
+        return {"ok": False, "saw_generating": True,
+                "status": "nothing more was said within %ss; the page says %r"
+                          % (timeout, [text for text in seen if text][-4:])}
 
     def find_wav(self, since):
         """The file the page just wrote: the newest speech.wav in its own temp folder."""
