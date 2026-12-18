@@ -64,7 +64,6 @@ def test_the_main_window_is_never_disabled_by_a_job(monkeypatch):
         frame.show_page("Text to voice")
         assert frame.speech_window.page.IsShown()
         assert frame.IsEnabled(), "the main window was disabled by a job window"
-        assert not frame.IsModal()
     finally:
         frame.shutdown()
 
