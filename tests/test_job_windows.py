@@ -25,6 +25,11 @@ sys.path.insert(0, str(ROOT))
 
 wx = pytest.importorskip("wx")
 
+# One App for the whole process, kept at module level: a local one is garbage
+# collected the moment the helper returns, and every window after it then fails
+# with "No wx.App created yet".
+_APP = None
+
 
 def _frame(monkeypatch):
     data = tempfile.mkdtemp(prefix="spasht-jobs-")
@@ -34,7 +39,8 @@ def _frame(monkeypatch):
         handle.write('{"check_updates": false, "speak_status": false}')
     from pdf_to_accessible_docx.gui import MainFrame
 
-    _app = wx.GetApp() or wx.App(False)  # one App for the whole process
+    global _APP
+    _APP = wx.GetApp() or wx.App(False)
     # Nothing is shown here on purpose.  A window is made, and what it does is
     # checked; whether Windows puts it on the desktop, and what a screen reader
     # says when it does, is the UI Automation run's job on a real desktop, not

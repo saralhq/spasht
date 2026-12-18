@@ -244,6 +244,11 @@ def test_the_pages_own_menu_items_are_bound_to_their_ids(monkeypatch):
 
     _app = wx.GetApp() or wx.App(False)  # one App for the whole process
     frame = MainFrame()
+    # The first item on Home opens the Convert PDF window.  Showing a window is
+    # the UI Automation run's job, so the opening is recorded here and no window
+    # is put on screen in a headless test.
+    opened = []
+    frame.open_job_window = lambda window: opened.append(window)
     try:
         frame.show_page("Home")
         menu_bar = frame.GetMenuBar()
@@ -253,8 +258,8 @@ def test_the_pages_own_menu_items_are_bound_to_their_ids(monkeypatch):
         event = wx.CommandEvent(wx.EVT_MENU.typeId, first.GetId())
         frame.ProcessEvent(event)
         wx.Yield()
-        # The first item on Home opens the Convert PDF page.
-        assert frame.current_page.name == "Convert PDF", frame.current_page.name
+        assert opened, "the first menu item on Home did nothing"
+        assert opened[0].GetTitle() == "Convert PDF", opened[0].GetTitle()
     finally:
         frame.shutdown()
 
