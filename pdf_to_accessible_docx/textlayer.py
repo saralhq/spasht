@@ -17,6 +17,91 @@ from pathlib import Path
 from .util import norm
 
 
+def pdf_page_fonts(pdf_path, page_index):
+    """The font names a page's text layer is set in, or [] when it has none.
+
+    A legacy Devanagari PDF is set in a Kruti Dev or DevLys font: the visible
+    page is Hindi, the text layer is ASCII, and the font name says which font it
+    really is.  That name is the one piece of evidence about the layer that does
+    not depend on reading its characters.
+    """
+    try:
+        import pypdfium2 as pdfium
+        from pypdfium2 import raw
+    except Exception:
+        return []
+    names = set()
+    try:
+        doc = pdfium.PdfDocument(str(pdf_path))
+    except Exception:
+        return []
+    try:
+        if page_index >= len(doc):
+            return []
+        tp = doc[page_index].get_textpage()
+        buffer = ctypes.create_string_buffer(256)
+        flags = ctypes.c_int(0)
+        for i in range(tp.count_chars()):
+            try:
+                length = raw.FPDFText_GetFontInfo(tp.raw, i, buffer, 256,
+                                                  ctypes.byref(flags))
+            except Exception:
+                continue
+            if length:
+                name = buffer.value.decode("utf-8", "replace").strip()
+                if name:
+                    names.add(name)
+    except Exception:
+        return []
+    finally:
+        try:
+            doc.close()
+        except Exception:
+            pass
+    return sorted(names)
+
+
+def pdf_page_chars(pdf_path, page_index):
+    """[(x0, y0, x1, y1, ch)] for one page's text layer, in points.
+
+    One entry per character, with the box it really occupies.  This is what a
+    table's own columns can be measured from when the reader's table grid has
+    merged two of them into one cell.
+    """
+    try:
+        import pypdfium2 as pdfium
+    except Exception:
+        return []
+    try:
+        doc = pdfium.PdfDocument(str(pdf_path))
+    except Exception:
+        return []
+    out = []
+    try:
+        if page_index >= len(doc):
+            return []
+        tp = doc[page_index].get_textpage()
+        for i in range(tp.count_chars()):
+            ch = tp.get_text_range(i, 1)
+            if not ch or ch in ("\r", "\n", "\t"):
+                continue
+            try:
+                left, bottom, right, top = tp.get_charbox(i)
+            except Exception:
+                continue
+            if right <= left:
+                continue
+            out.append((float(left), float(bottom), float(right), float(top), ch))
+    except Exception:
+        return []
+    finally:
+        try:
+            doc.close()
+        except Exception:
+            pass
+    return out
+
+
 def page_count(pdf_path) -> int:
     """Number of pages, or 0 when the file cannot be opened as a PDF."""
     try:

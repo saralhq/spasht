@@ -19,7 +19,8 @@ import re
 from dataclasses import dataclass, field
 
 from .images import PageImages
-from .textlayer import pdf_outline, pdf_page_lines, size_for_block
+from .textlayer import (pdf_outline, pdf_page_chars, pdf_page_lines,
+                        size_for_block)
 from .util import clean_inline, has_marker, norm, numbering_depth, strip_bullet
 
 SKIP_LABELS = {"Page-Header", "Page-Footer"}
@@ -487,6 +488,166 @@ def split_list_block(raw_lines):
     return None, [], None
 
 
+# A bracketed answer marker in a matching exercise: "[i] अंतिम".  The reader
+# reads the small Latin numeral as a run of D, 0 or O often enough that the
+# marker has to be recognised from where it stands in the column, not from the
+# characters.
+_BRACKET = re.compile(r"^\[\s*([^\]]{1,8})\s*\]")
+_ROMAN_UP_TO = ("i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x",
+                "xi", "xii", "xiii", "xiv", "xv", "xvi", "xvii", "xviii",
+                "xix", "xx")
+
+
+def repair_roman_markers(rows):
+    """[0], [DD], [DDD] -> [i], [ii], [iii] in the two columns of an exercise.
+
+    The answer numbers of a matching exercise are roman numerals, and the reader
+    returns them as runs of D, 0 and O: "[i] अंतिम" comes back as "[0] अंतिम"
+    and "[ii] समूह" as "[DD] समूह".  Those characters are not numerals of any
+    kind, and the item's place in the column says what the numeral was, so the
+    marker is written from the place instead.  Only tokens made entirely of
+    those characters are touched: a marker that is already readable is left
+    exactly as it is.
+    """
+    if not rows or any(len(row) != 2 for row in rows):
+        return rows
+    counted = {0: 0, 1: 0}
+    out = []
+    for row in rows:
+        cells = []
+        for column, cell in enumerate(row):
+            text = (cell[1] or "").strip()
+            match = _BRACKET.match(text)
+            if not match:
+                cells.append(cell)
+                continue
+            counted[column] += 1
+            token = match.group(1)
+            if re.fullmatch(r"[D0Oo]+", token):
+                numeral = _ROMAN_UP_TO[min(counted[column], len(_ROMAN_UP_TO)) - 1]
+                text = text[:match.start()] + "[%s]" % numeral + text[match.end():]
+            cells.append((cell[0], text))
+        out.append(cells)
+    return out
+
+
+def _layer_words(pdf_path, page_index, bbox, dpi):
+    """[(y centre, [(x0, x1, text)], line height)] for the layer text in one box."""
+    chars = pdf_page_chars(pdf_path, page_index)
+    if not chars:
+        return []
+    scale = max(1.0, float(dpi) / 72.0)
+    try:
+        x0, y0, x1, y1 = (float(v) / scale for v in bbox[:4])
+    except (TypeError, ValueError):
+        return []
+    inside = []
+    for left, bottom, right, top, ch in chars:
+        cx, cy = (left + right) / 2.0, (bottom + top) / 2.0
+        if x0 - 1 <= cx <= x1 + 1 and y0 - 1 <= cy <= y1 + 1:
+            inside.append((left, bottom, right, top, ch))
+    if len(inside) < 8:
+        return []
+    heights = sorted(top - bottom for _l, bottom, _r, top, _c in inside)
+    height = heights[len(heights) // 2] or 1.0
+    inside.sort(key=lambda c: (-(c[3] + c[1]) / 2.0, c[0]))
+    lines = []
+    for item in inside:
+        centre = (item[3] + item[1]) / 2.0
+        if lines and abs(lines[-1][0] - centre) <= 0.6 * height:
+            lines[-1][1].append(item)
+        else:
+            lines.append([centre, [item]])
+    out = []
+    for centre, items in lines:
+        items.sort(key=lambda c: c[0])
+        words, current = [], []
+        for item in items:
+            if current and item[0] - current[-1][2] > 0.35 * height:
+                words.append(current)
+                current = []
+            current.append(item)
+        if current:
+            words.append(current)
+        out.append((centre, [(word[0][0], word[-1][2], "".join(c[4] for c in word))
+                             for word in words], height))
+    return out
+
+
+def layer_table_rows(pdf_path, page_index, bbox, dpi, rows):
+    """The table's rows with its columns measured from the PDF's own characters.
+
+    The reader's table grid merges two narrow columns of a digital table into
+    one cell often enough that a whole column of numbers is lost from a document
+    that lays the table out perfectly.  The text layer knows where every word
+    sits, so the column boundaries are measured from it instead of guessed: a
+    gap wider than a line's height separates two columns, a word space does not.
+    The words themselves stay exactly as they were read, so this can only move a
+    cell boundary, never change a character.
+    """
+    if not pdf_path or not bbox or len(bbox) < 4 or not rows:
+        return None
+    lines = _layer_words(pdf_path, page_index, bbox, dpi)
+    if not lines or len(lines) != len(rows):
+        return None
+    height = lines[0][2]
+    spans = sorted((x0, x1) for _centre, words, _h in lines for x0, x1, _t in words)
+    if not spans:
+        return None
+    merged = [list(spans[0])]
+    for x0, x1 in spans[1:]:
+        if x0 - merged[-1][1] <= 0.8 * height:
+            merged[-1][1] = max(merged[-1][1], x1)
+        else:
+            merged.append([x0, x1])
+    if len(merged) <= max(len(row) for row in rows):
+        return None
+    rebuilt = []
+    for (_centre, words, _h), row in zip(lines, rows):
+        cells = [[] for _ in merged]
+        for x0, x1, text in words:
+            middle = (x0 + x1) / 2.0
+            for index, (left, right) in enumerate(merged):
+                if left - 1 <= middle <= right + 1:
+                    cells[index].append(text)
+                    break
+            else:
+                return None
+        texts = [" ".join(part for part in cell if part).strip() for cell in cells]
+        if norm(" ".join(texts)) != norm(" ".join(c[1] for c in row)):
+            # Not the same words in the same order: this is not that table.
+            return None
+        rebuilt.append(texts)
+    if not any(rebuilt):
+        return None
+    return rebuilt
+
+
+def _running_titles(pages):
+    """Lines that stand at the top or bottom of three or more pages.
+
+    A book repeats its title on every page.  The reader usually calls that a
+    page header and it is dropped, but on a scan it sometimes comes back as
+    ordinary text, and then it is written into the document as a heading and
+    can even be promoted to the document's title a second time.  A line that
+    stands in the same place on page after page is the running title, and the
+    page it is on already has a title.
+    """
+    counts = collections.Counter()
+    for index, page in enumerate(pages):
+        if index == 0:
+            continue
+        blocks = [b for b in (getattr(page, "blocks", None) or [])
+                  if (b.get("text") or "").strip()]
+        if not blocks:
+            continue
+        for block in (blocks[0], blocks[-1]):
+            text = norm(clean_inline(block["text"]))
+            if text and len(text) <= 80:
+                counts[text] += 1
+    return {text for text, count in counts.items() if count >= 3}
+
+
 @dataclass
 class ElementSet:
     elements: list = field(default_factory=list)
@@ -588,7 +749,7 @@ def _levels_from_numbering(header_blocks):
     return [min(3, d - base + 1) if d else None for d in depths]
 
 
-def _heading_levels(pages, pdf_path, dpi, verbose):
+def _heading_levels(pages, pdf_path, dpi, verbose, running=()):
     """Decide H1/H2/H3 for every Section-Header block, and say how it decided.
 
     Indra says "this is a heading" but not which level, so the level comes from
@@ -605,6 +766,11 @@ def _heading_levels(pages, pdf_path, dpi, verbose):
     """
     all_sizes = collections.Counter()
     for pno, page in enumerate(pages):
+        # A page that had to be read from its picture has a text layer the app
+        # has already decided is not this page's text (a legacy font's
+        # character map), so its font sizes say nothing about the page.
+        if getattr(page, "source", "") == "ocr":
+            continue
         try:
             for txt, size, _y in pdf_page_lines(pdf_path, pno)[0]:
                 all_sizes[size] += len(txt)
@@ -629,8 +795,9 @@ def _heading_levels(pages, pdf_path, dpi, verbose):
     header_blocks = []  # (page_no, block_no, text, size_or_measured_height)
     measured_is_size = False
     for pno, page in enumerate(pages):
+        from_picture = getattr(page, "source", "") == "ocr"
         try:
-            lines, page_h = pdf_page_lines(pdf_path, pno)
+            lines, page_h = ([], 0.0) if from_picture else pdf_page_lines(pdf_path, pno)
         except Exception:
             lines, page_h = [], 0.0
         for bno, block in enumerate(getattr(page, "blocks", None) or []):
@@ -653,6 +820,9 @@ def _heading_levels(pages, pdf_path, dpi, verbose):
                 if taller and "\n" not in text and not re.match(r"^\s*[\u2022\uf0b7\-*]", text):
                     label = "Section-Header"
             if label == "Section-Header":
+                if norm(clean_inline(block["text"])) in running:
+                    # The running title of a book, not a section of it.
+                    continue
                 header_blocks.append((pno, bno, block["text"], size))
 
     tolerance = 0.04 if measured_is_size else 0.12
@@ -703,6 +873,7 @@ def _heading_levels(pages, pdf_path, dpi, verbose):
             break
 
     levels = {}
+    level_text = {}
     previous = 1
     for i, (pno, bno, text, size) in enumerate(header_blocks):
         if title_key and (pno, bno) == title_key:
@@ -714,10 +885,29 @@ def _heading_levels(pages, pdf_path, dpi, verbose):
             lv = previous
         lv = max(1, min(3, lv))
         levels[(pno, bno)] = lv
+        level_text[(pno, bno)] = norm(clean_inline(text))
         previous = lv
         if verbose:
             print("  heading p%d size=%s level=%d from %s :: %s"
                   % (pno + 1, size, lv, source, clean_inline(text)[:60]))
+
+    if levels:
+        # The same heading has to keep one level wherever it appears.  A scan's
+        # measured line heights drift a few percent from page to page, and a
+        # section that measured 46 on one page and 34 on the next was written
+        # as Heading 1 in one place and Heading 2 in the other, which for a
+        # screen-reader user is a document whose outline changes shape under
+        # them.  The words decide: one heading, one level.
+        votes = {}
+        for key, lv in levels.items():
+            votes.setdefault(level_text.get(key, ""), []).append(lv)
+        settled = {}
+        for text, values in votes.items():
+            counts_for_text = collections.Counter(values)
+            best = min(lv for lv, n in counts_for_text.items()
+                       if n == counts_for_text.most_common(1)[0][1])
+            settled[text] = best
+        levels = {key: settled.get(level_text.get(key, ""), lv) for key, lv in levels.items()}
 
     if levels:
         counts = collections.Counter(levels.values())
@@ -741,7 +931,8 @@ def _heading_levels(pages, pdf_path, dpi, verbose):
     return levels, body_size_guess, merged, title_key, bool(chosen), source
 
 
-def _emit_page(pno, page, out, levels, title_key, keep_furniture, positions=None):
+def _emit_page(pno, page, out, levels, title_key, keep_furniture, positions=None,
+               pdf_path=None, dpi=200, running=()):
     """Turn one page's blocks into elements, appending them to ``out``.
 
     ``positions`` collects (top y of the block, index of its first element) so a
@@ -779,11 +970,16 @@ def _emit_page(pno, page, out, levels, title_key, keep_furniture, positions=None
                               len(out.elements)))
         if bno in exercises:
             flush_list()
-            out.elements.append(("table", exercises[bno]))
+            out.elements.append(("table", repair_roman_markers(exercises[bno])))
             continue
         if bno in exercise_blocks:
             continue
         text = block["text"] or ""
+        if running and norm(clean_inline(text)) in running:
+            # The running title, standing at the top of this page as it stands at
+            # the top of every other.  It is not a section of the document.
+            out.furniture_dropped += 1
+            continue
         if label in SKIP_LABELS and not keep_furniture:
             out.furniture_dropped += 1
             continue
@@ -825,7 +1021,16 @@ def _emit_page(pno, page, out, levels, title_key, keep_furniture, positions=None
                     # cell for cell is paired from the page itself, not by
                     # counting the cells.
                     aligned = aligned_two_column_rows(rows, page, block)
-                    out.elements.append(("table", aligned or rows))
+                    rows = aligned or rows
+                    # A table on a digital page can lose a whole column when the
+                    # reader's grid merges two of them into one cell.  The PDF's
+                    # own character positions say where the columns really are.
+                    rebuilt = layer_table_rows(pdf_path, pno, block.get("bbox"), dpi, rows)
+                    if rebuilt:
+                        header = bool(rows and rows[0] and all(c[0] for c in rows[0]))
+                        rows = [[(header and index == 0, text) for text in row]
+                                for index, row in enumerate(rebuilt)]
+                    out.elements.append(("table", repair_roman_markers(rows)))
         elif label == "Caption":
             flush_list()
             out.elements.append(("caption", clean_inline(text.replace("\n", " "))))
@@ -923,8 +1128,9 @@ def _insert_images(out, page_start, positions, pictures, dpi, page_h_pt, page_no
 
 def build_elements(pages, pdf_path, *, dpi=200, keep_furniture=False, verbose=False,
                    images=True):
+    running = _running_titles(pages)
     levels, body_size, sizes, title_key, inferred, source = _heading_levels(
-        pages, pdf_path, dpi, verbose)
+        pages, pdf_path, dpi, verbose, running)
 
     out = ElementSet(body_size=body_size, heading_sizes=sizes,
                      heading_levels_inferred=inferred, heading_level_source=source)
@@ -934,7 +1140,8 @@ def build_elements(pages, pdf_path, *, dpi=200, keep_furniture=False, verbose=Fa
         positions = []
         if getattr(page, "source", "") != "error":
             try:
-                _emit_page(pno, page, out, levels, title_key, keep_furniture, positions)
+                _emit_page(pno, page, out, levels, title_key, keep_furniture, positions,
+                           pdf_path=pdf_path, dpi=dpi, running=running)
             except Exception:  # noqa: BLE001
                 # One page that cannot be rebuilt must not take the rest of the
                 # document with it.  Whatever it wrote before failing is
@@ -949,7 +1156,7 @@ def build_elements(pages, pdf_path, *, dpi=200, keep_furniture=False, verbose=Fa
         if picture_source is not None:
             chars = len((getattr(page, "markdown", "") or "").strip()) + sum(
                 len(b.get("text") or "") for b in getattr(page, "blocks", None) or [])
-            pictures = picture_source.for_page(pno, chars)
+            pictures = picture_source.for_page(pno, chars, has_text=wrote_text)
             if pictures:
                 out.images += _insert_images(out, start, positions, pictures, dpi,
                                              picture_source.page_height(pno), pno + 1)
@@ -958,33 +1165,67 @@ def build_elements(pages, pdf_path, *, dpi=200, keep_furniture=False, verbose=Fa
                     # only a picture: the page is here as itself.  Nothing is
                     # missing, so nothing in the document says it is.
                     out.pages_as_pictures.append(pno + 1)
+            elif wrote_text and getattr(page, "source", "") == "ocr":
+                # The page is one scan, so the reader found no picture object of
+                # its own: a diagram on it is part of the scan, and the page is
+                # already here as text, so the drawing would simply be lost.
+                # What is left of the page once the text is taken out is the
+                # drawing, and that is what is carried across.
+                boxes = [b.get("bbox") for b in getattr(page, "blocks", None) or []
+                         if b.get("bbox")]
+                drawn = picture_source.figures(pno, boxes, dpi)
+                if drawn:
+                    out.images += _insert_images(out, start, positions, drawn, dpi,
+                                                 picture_source.page_height(pno), pno + 1)
     if picture_source is not None:
         out.image_dir = str(picture_source.out_dir)
         picture_source.close()
-    _mark_captions(out.elements)
+    _mark_captions(out)
     return out
 
 
-def _mark_captions(elements):
+def _mark_captions(out):
     """Turn a real "Table 3: ..." label beside a table into a caption.
 
     A caption that follows its table wins: a sentence that precedes a table is
     more likely to be a cross-reference in the text, and if the table already
     has a caption of its own, the sentence stays a sentence.
+
+    A caption is also written as a caption when the reader called it a heading.
+    Textbook captions are set in bold, and a bold line comes back as a section
+    header: "तालिका १: ..." then became Heading 2 in one document and Heading 1
+    in another, so a screen reader announced the table's label as a section and
+    the document's outline gained a section that does not exist.
     """
+    elements = out.elements if isinstance(out, ElementSet) else out
+    headings_seen = out.headings_seen if isinstance(out, ElementSet) else []
     for i, el in enumerate(elements):
-        if el[0] != "para" or len(el[1]) > MAX_CAPTION_CHARS or not CAPTION_RE.match(el[1]):
+        if el[0] == "para":
+            text = el[1]
+        elif el[0] == "heading":
+            text = el[2]
+        else:
+            continue
+        if len(text) > MAX_CAPTION_CHARS or not CAPTION_RE.match(text):
             continue
         before = elements[i - 1][0] if i else None
         after = elements[i + 1][0] if i + 1 < len(elements) else None
+        make_it = False
         if before == "table":
             # It follows a table, which is where a caption belongs.
-            elements[i] = ("caption", el[1])
+            make_it = True
         elif after == "table":
             # It precedes one: only a caption when that table has none of its own.
             following = elements[i + 2][0] if i + 2 < len(elements) else None
             if following != "caption":
-                elements[i] = ("caption", el[1])
+                make_it = True
+        if not make_it:
+            continue
+        if el[0] == "heading":
+            level = el[1]
+            if (level, text) in headings_seen:
+                headings_seen.remove((level, text))
+        elements[i] = ("caption", text)
 
 
 def elements_to_markdown(elements) -> str:
