@@ -1000,6 +1000,20 @@ def give_keyboard(session, window):
     time.sleep(0.4)
 
 
+def open_via_menu(session, window, path, title):
+    """Open a page from the menu bar itself, which needs no keyboard focus."""
+    try:
+        window.menu_select(path)
+    except Exception as exc:  # noqa: BLE001
+        print("  the menu %r could not be used: %s" % (path, exc), flush=True)
+        return False
+    time.sleep(1.2)
+    if title.lower() in (window.window_text() or "").lower():
+        session.record("the menu opens the page", title, window.window_text())
+        return True
+    return False
+
+
 def open_with_alt(session, window, key, title, tries=3):
     """Press Alt+<key> until the window title says that page is showing.
 
@@ -1035,7 +1049,20 @@ def select_row(list_control, index):
 def phase_models(session):
     """The rows, their states, About, and which action each row offers."""
     window = session.window
-    open_with_alt(session, window, "3", "Download Models")
+    opened = False
+    button = next((b for b in session.buttons(window)
+                   if "download models" in (b.window_text() or "").lower()), None)
+    if button is not None:
+        try:
+            button.invoke()
+            time.sleep(1.2)
+            opened = "download models" in (window.window_text() or "").lower()
+        except Exception as exc:  # noqa: BLE001
+            print("  could not press the Download Models button: %s" % exc, flush=True)
+    if not opened:
+        opened = open_via_menu(session, window, "Tools->Download Models", "Download Models")
+    if not opened:
+        open_with_alt(session, window, "3", "Download Models")
     time.sleep(1.2)
     rows = list_items(session)
     print("  model rows: %r" % rows, flush=True)
@@ -1108,14 +1135,15 @@ def phase_models(session):
 def phase_whats_new(session):
     """Help, What's New: the notes for this version, read-only, and Back out."""
     window = session.window
-    for _ in range(3):
-        give_keyboard(session, window)
-        window.type_keys("%h", pause=0.05)
-        time.sleep(0.4)
-        window.type_keys("n", pause=0.05)
-        time.sleep(0.8)
-        if "what's new" in (window.window_text() or "").lower():
-            break
+    if not open_via_menu(session, window, "Help->What's New", "What's New"):
+        for _ in range(3):
+            give_keyboard(session, window)
+            window.type_keys("%h", pause=0.05)
+            time.sleep(0.4)
+            window.type_keys("n", pause=0.05)
+            time.sleep(0.8)
+            if "what's new" in (window.window_text() or "").lower():
+                break
     page_title(session, "What's New")
     time.sleep(0.8)
     text = all_text(session)
@@ -1131,10 +1159,14 @@ def phase_whats_new(session):
 def phase_updates(session):
     """Help, Check for Updates: it always answers, whatever the answer is."""
     window = session.window
-    give_keyboard(session, window)
-    window.type_keys("%h", pause=0.05)
-    time.sleep(0.4)
-    window.type_keys("u", pause=0.05)
+    try:
+        window.menu_select("Help->Check for Updates")
+    except Exception as exc:  # noqa: BLE001
+        print("  the Help menu could not be used: %s" % exc, flush=True)
+        give_keyboard(session, window)
+        window.type_keys("%h", pause=0.05)
+        time.sleep(0.4)
+        window.type_keys("u", pause=0.05)
     said = ""
     retried = False
     deadline = time.time() + 90
