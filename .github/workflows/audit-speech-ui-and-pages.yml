@@ -102,7 +102,7 @@ jobs:
           set -e
           git worktree add ../before fb9fbec
           mkdir -p ../before/audit
-          cp audit/audit_pages.py ../before/audit/audit_pages.py
+          cp audit/audit_pages.py audit/audit_ci.py ../before/audit/
           mkdir -p ../before/audit/corpus
           cp -r audit/corpus/. ../before/audit/corpus/
           cd ../before
