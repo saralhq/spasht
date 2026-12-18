@@ -1,0 +1,130 @@
+the extracted copy:
+
+FullName                                                                  Length
+--------                                                                  ------
+C:\tmp\pen\output                                                         
+C:\tmp\pen\Spasht                                                         
+C:\tmp\pen\app-trace.txt                                                  111
+C:\tmp\pen\convert-trace.txt                                              186
+C:\tmp\pen\input.pdf                                                      71581
+C:\tmp\pen\window.png                                                     41517
+C:\tmp\pen\output\input.docx                                              37125
+C:\tmp\pen\Spasht\_internal                                               
+C:\tmp\pen\Spasht\data                                                    
+C:\tmp\pen\Spasht\portable.flag                                           0
+C:\tmp\pen\Spasht\Spasht.exe                                              13497934
+C:\tmp\pen\Spasht\data\models                                             
+C:\tmp\pen\Spasht\data\settings.json                                      279
+C:\tmp\pen\Spasht\_internal\_soundfile_data                               
+C:\tmp\pen\Spasht\_internal\click-8.5.1.dist-info                         
+C:\tmp\pen\Spasht\_internal\cv2                                           
+C:\tmp\pen\Spasht\_internal\docx                                          
+C:\tmp\pen\Spasht\_internal\hf_xet                                        
+C:\tmp\pen\Spasht\_internal\httpcore2-2.18.1.dist-info                    
+C:\tmp\pen\Spasht\_internal\httpx2-2.18.1.dist-info                       
+C:\tmp\pen\Spasht\_internal\huggingface_hub                               
+C:\tmp\pen\Spasht\_internal\huggingface_hub-2.8.0.dist-info               
+C:\tmp\pen\Spasht\_internal\indra_ocr                                     
+C:\tmp\pen\Spasht\_internal\indra_ocr-1.2.0.dist-info                     
+C:\tmp\pen\Spasht\_internal\lameenc-1.9.0.dist-info                       
+C:\tmp\pen\Spasht\_internal\lxml                                          
+C:\tmp\pen\Spasht\_internal\numpy                                         
+C:\tmp\pen\Spasht\_internal\numpy-2.5.5.dist-info                         
+C:\tmp\pen\Spasht\_internal\numpy.libs                                    
+C:\tmp\pen\Spasht\_internal\onnxruntime                                   
+C:\tmp\pen\Spasht\_internal\onnxruntime-1.32.0.dist-info                  
+C:\tmp\pen\Spasht\_internal\opencv_python_headless-5.1.0.95.dist-info     
+C:\tmp\pen\Spasht\_internal\pdf_to_accessible_docx                        
+C:\tmp\pen\Spasht\_internal\pypdfium2                                     
+C:\tmp\pen\Spasht\_internal\pypdfium2_raw                                 
+C:\tmp\pen\Spasht\_internal\pypdfium2-5.15.2.dist-info                    
+C:\tmp\pen\Spasht\_internal\python_docx-1.2.0.dist-info                   
+C:\tmp\pen\Spasht\_internal\setuptools                                    
+C:\tmp\pen\Spasht\_internal\soundfile-0.14.0.dist-info                    
+C:\tmp\pen\Spasht\_internal\supertonic                                    
+C:\tmp\pen\Spasht\_internal\supertonic-1.3.1.dist-info                    
+C:\tmp\pen\Spasht\_internal\tqdm-4.70.2.dist-info                         
+C:\tmp\pen\Spasht\_internal\wx                                            
+C:\tmp\pen\Spasht\_internal\yaml                                          
+C:\tmp\pen\Spasht\_internal\_asyncio.pyd                                  74096
+C:\tmp\pen\Spasht\_internal\_bz2.pyd                                      86896
+C:\tmp\pen\Spasht\_internal\_cffi_backend.cp312-win_amd64.pyd             181248
+C:\tmp\pen\Spasht\_internal\_ctypes.pyd                                   127480
+C:\tmp\pen\Spasht\_internal\_decimal.pyd                                  262000
+C:\tmp\pen\Spasht\_internal\_hashlib.pyd                                  68976
+C:\tmp\pen\Spasht\_internal\_lzma.pyd                                     161136
+C:\tmp\pen\Spasht\_internal\_multiprocessing.pyd                          37368
+C:\tmp\pen\Spasht\_internal\_overlapped.pyd                               57336
+C:\tmp\pen\Spasht\_internal\_queue.pyd                                    33784
+C:\tmp\pen\Spasht\_internal\_socket.pyd                                   85496
+C:\tmp\pen\Spasht\_internal\_sqlite3.pyd                                  126184
+C:\tmp\pen\Spasht\_internal\_ssl.pyd                                      179432
+C:\tmp\pen\Spasht\_internal\_uuid.pyd                                     27128
+C:\tmp\pen\Spasht\_internal\_wmi.pyd                                      40304
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-console-l1-1-0.dll            22072
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-datetime-l1-1-0.dll           22056
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-debug-l1-1-0.dll              21944
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-errorhandling-l1-1-0.dll      22096
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-fibers-l1-1-0.dll             22072
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-fibers-l1-1-1.dll             22072
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-file-l1-1-0.dll               26152
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-file-l1-2-0.dll               22056
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-file-l2-1-0.dll               21960
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-handle-l1-1-0.dll             21944
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-heap-l1-1-0.dll               22072
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-interlocked-l1-1-0.dll        22072
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-kernel32-legacy-l1-1-1.dll    22080
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-libraryloader-l1-1-0.dll      22056
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-localization-l1-2-0.dll       22080
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-memory-l1-1-0.dll             22056
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-namedpipe-l1-1-0.dll          22096
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-processenvironment-l1-1-0.dll 21968
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-processthreads-l1-1-0.dll     22096
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-processthreads-l1-1-1.dll     22072
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-profile-l1-1-0.dll            22080
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-rtlsupport-l1-1-0.dll         21960
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-string-l1-1-0.dll             22056
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-synch-l1-1-0.dll              22056
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-synch-l1-2-0.dll              22080
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-sysinfo-l1-1-0.dll            22072
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-sysinfo-l1-2-0.dll            22080
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-timezone-l1-1-0.dll           22056
+C:\tmp\pen\Spasht\_internal\api-ms-win-core-util-l1-1-0.dll               21944
+C:\tmp\pen\Spasht\_internal\api-ms-win-crt-conio-l1-1-0.dll               22056
+C:\tmp\pen\Spasht\_internal\api-ms-win-crt-convert-l1-1-0.dll             26056
+C:\tmp\pen\Spasht\_internal\api-ms-win-crt-environment-l1-1-0.dll         22080
+C:\tmp\pen\Spasht\_internal\api-ms-win-crt-filesystem-l1-1-0.dll          22056
+C:\tmp\pen\Spasht\_internal\api-ms-win-crt-heap-l1-1-0.dll                22096
+C:\tmp\pen\Spasht\_internal\api-ms-win-crt-locale-l1-1-0.dll              22080
+C:\tmp\pen\Spasht\_internal\api-ms-win-crt-math-l1-1-0.dll                30248
+C:\tmp\pen\Spasht\_internal\api-ms-win-crt-private-l1-1-0.dll             75328
+C:\tmp\pen\Spasht\_internal\api-ms-win-crt-process-l1-1-0.dll             22096
+C:\tmp\pen\Spasht\_internal\api-ms-win-crt-runtime-l1-1-0.dll             26152
+C:\tmp\pen\Spasht\_internal\api-ms-win-crt-stdio-l1-1-0.dll               26168
+C:\tmp\pen\Spasht\_internal\api-ms-win-crt-string-l1-1-0.dll              26176
+C:\tmp\pen\Spasht\_internal\api-ms-win-crt-time-l1-1-0.dll                22096
+C:\tmp\pen\Spasht\_internal\api-ms-win-crt-utility-l1-1-0.dll             21952
+C:\tmp\pen\Spasht\_internal\base_library.zip                              1333717
+C:\tmp\pen\Spasht\_internal\lameenc.cp312-win_amd64.pyd                   223744
+C:\tmp\pen\Spasht\_internal\libcrypto-3.dll                               5231472
+C:\tmp\pen\Spasht\_internal\libffi-8.dll                                  39696
+C:\tmp\pen\Spasht\_internal\libssl-3.dll                                  794992
+C:\tmp\pen\Spasht\_internal\MSVCP140_1.dll                                35920
+C:\tmp\pen\Spasht\_internal\msvcp140.dll                                  575056
+C:\tmp\pen\Spasht\_internal\pyexpat.pyd                                   205304
+C:\tmp\pen\Spasht\_internal\python3.dll                                   70376
+C:\tmp\pen\Spasht\_internal\python312.dll                                 6945272
+C:\tmp\pen\Spasht\_internal\select.pyd                                    33136
+C:\tmp\pen\Spasht\_internal\sqlite3.dll                                   1583608
+C:\tmp\pen\Spasht\_internal\ucrtbase.dll                                  1361448
+C:\tmp\pen\Spasht\_internal\unicodedata.pyd                               1140592
+C:\tmp\pen\Spasht\_internal\vcruntime140_1.dll                            49776
+C:\tmp\pen\Spasht\_internal\vcruntime140.dll                              120400
+C:\tmp\pen\Spasht\_internal\whatsnew.md                                   9079
+
+the output folder:
+
+FullName                     Length
+--------                     ------
+C:\tmp\pen\output\input.docx  37125
+
