@@ -1,0 +1,1359 @@
+settings written to C:\Users\runneradmin\AppData\Roaming\Spasht\settings.json
+
+--- the exe describes itself: exit 0 
+    {'version': '1.1.0', 'wx': '4.4.0 msw (phoenix) wxWidgets 3.4.0', 'speech_model': 'Supertonic 3', 'speech_installed': False, 'mp3': True, 'models': {'indra-ocr': True, 'supertonic-3': False}, 'paths': {'frozen': True, 'app_dir': 'D:\\a\\spasht\\spasht\\dist', 'portable': False, 'data_dir': 'C:\\Users\\runneradmin\\AppData\\Roaming\\Spasht', 'settings_path': 'C:\\Users\\runneradmin\\AppData\\Roaming\\Spasht\\settings.json', 'models_dir': '', 'hf_home': '', 'data_dir_error': ''}}
+{"version": "1.1.0", "wx": "4.4.0 msw (phoenix) wxWidgets 3.4.0", "speech_model": "Supertonic 3", "speech_installed": false, "mp3": true, "models": {"indra-ocr": true, "supertonic-3": false}, "paths": {"frozen": true, "app_dir": "D:\\a\\spasht\\spasht\\dist", "portable": false, "data_dir": "C:\\Users\\runneradmin\\AppData\\Roaming\\Spasht", "settings_path": "C:\\Users\\runneradmin\\AppData\\Roaming\\Spasht\\settings.json", "models_dir": "", "hf_home": "", "data_dir_error": ""}}
+
+=== first run, no models: launching D:\a\spasht\spasht\dist\Spasht.exe
+  process id 6640, its own output goes to C:\tmp\gui\app-first-run-no-models.log
+  [pass] the window appears with the title a screen reader announces: 'Spasht' (hwnd 131462)
+  [pass] the window is shown on the desktop: True
+  [pass] UI Automation reads the window's name: Spasht
+  UI Automation tree written to C:\tmp\gui\uia-tree-home-no-models.txt
+
+----- home-no-models: UI Automation tree -----
+Control Identifiers:
+
+Dialog - 'Spasht'    (L0, T0, R1040, B788)
+['Dialog', 'SpashtDialog', 'Spasht']
+child_window(title="Spasht", control_type="Window")
+   | 
+   | Pane - ''    (L8, T51, R1032, B748)
+   | ['Pane', 'Spasht home. Menu bar: Application, Tools, Help. Press Alt for the menu\nbar. Press F1 for all shortcuts.Pane', 'Pane0', 'Pane1']
+   | child_window(auto_id="-31975", control_type="Pane")
+   |    | 
+   |    | Pane - 'panel'    (L8, T51, R1032, B748)
+   |    | ['Pane2', 'panelPane', 'panel']
+   |    | child_window(title="panel", auto_id="-31972", control_type="Pane")
+   |    |    | 
+   |    |    | Static - 'Indra OCR and Supertonic 3 are not installed. Open Download Models to install them.'    (L20, T330, R1020, B364)
+   |    |    | ['Indra OCR and Supertonic 3 are not installed. Open Download Models to install them.Static', 'Indra OCR and Supertonic 3 are not installed. Open Download Models to install them.', 'Static', 'Static0', 'Static1', 'Indra OCR and Supertonic 3 are not installed. Open Download Models to install them.Static0', 'Indra OCR and Supertonic 3 are not installed. Open Download Models to install them.Static1', 'Indra OCR and Supertonic 3 are not installed. Open Download Models to install them.0', 'Indra OCR and Supertonic 3 are not installed. Open Download Models to install them.1']
+   |    |    | child_window(title="Indra OCR and Supertonic 3 are not installed. Open Download Models to install them.", auto_id="-31971", control_type="Text")
+   |    |    | 
+   |    |    | Static - 'Spasht home. Menu bar: Application, Tools, Help. Press Alt for the menu\nbar. Press F1 for all shortcuts.'    (L20, T63, R1020, B110)
+   |    |    | ['Static2', 'Spasht home. Menu bar: Application, Tools, Help. Press Alt for the menu\nbar. Press F1 for all shortcuts.', 'Spasht home. Menu bar: Application, Tools, Help. Press Alt for the menu\nbar. Press F1 for all shortcuts.Static']
+   |    |    | child_window(title="Spasht home. Menu bar: Application, Tools, Help. Press Alt for the menu\nbar. Press F1 for all shortcuts.", auto_id="-31970", control_type="Text")
+   |    |    | 
+   |    |    | Button - 'Convert PDF  (Alt+1)'    (L20, T122, R1020, B166)
+   |    |    | ['Button', 'Convert PDF  (Alt+1)', 'Convert PDF  (Alt+1)Button', 'Button0', 'Button1']
+   |    |    | child_window(title="Convert PDF  (Alt+1)", auto_id="-31969", control_type="Button")
+   |    |    | 
+   |    |    | Button - 'Convert your text into natural voice  (Alt+2)'    (L20, T178, R1020, B222)
+   |    |    | ['Button2', 'Convert your text into natural voice  (Alt+2)', 'Convert your text into natural voice  (Alt+2)Button']
+   |    |    | child_window(title="Convert your text into natural voice  (Alt+2)", auto_id="-31968", control_type="Button")
+   |    |    | 
+   |    |    | Button - 'Download Models  (Alt+3)'    (L20, T234, R1020, B278)
+   |    |    | ['Button3', 'Download Models  (Alt+3)Button', 'Download Models  (Alt+3)']
+   |    |    | child_window(title="Download Models  (Alt+3)", auto_id="-31967", control_type="Button")
+   |    |    | 
+   |    |    | Static - 'Press Alt for the menu bar. Press F1 for all shortcuts. Tab moves through the buttons on this page.'    (L20, T290, R536, B306)
+   |    |    | ['Press Alt for the menu bar. Press F1 for all shortcuts. Tab moves through the buttons on this page.Static', 'Press Alt for the menu bar. Press F1 for all shortcuts. Tab moves through the buttons on this page.', 'Static3']
+   |    |    | child_window(title="Press Alt for the menu bar. Press F1 for all shortcuts. Tab moves through the buttons on this page.", auto_id="-31966", control_type="Text")
+   | 
+   | Static - 'Indra OCR and Supertonic 3 are not installed. Open Download Models to install them.'    (L16, T756, R1024, B772)
+   | ['Indra OCR and Supertonic 3 are not installed. Open Download Models to install them.Static2', 'Indra OCR and Supertonic 3 are not installed. Open Download Models to install them.2', 'Static4']
+   | child_window(title="Indra OCR and Supertonic 3 are not installed. Open Download Models to install them.", auto_id="-31974", control_type="Text")
+   | 
+   | TitleBar - ''    (L24, T3, R1032, B31)
+   | ['TitleBar']
+   |    | 
+   |    | Menu - 'System'    (L8, T8, R30, B30)
+   |    | ['System', 'SystemMenu', 'Menu', 'System0', 'System1', 'Menu0', 'Menu1']
+   |    | child_window(title="System", auto_id="MenuBar", control_type="MenuBar")
+   |    |    | 
+   |    |    | MenuItem - 'System'    (L8, T8, R30, B30)
+   |    |    | ['MenuItem', 'System2', 'SystemMenuItem', 'MenuItem0', 'MenuItem1']
+   |    |    | child_window(title="System", control_type="MenuItem")
+   |    | 
+   |    | Button - 'Minimize'    (L893, T1, R940, B31)
+   |    | ['Button4', 'Minimize', 'MinimizeButton']
+   |    | child_window(title="Minimize", control_type="Button")
+   |    | 
+   |    | Button - 'Maximize'    (L940, T1, R986, B31)
+   |    | ['Button5', 'MaximizeButton', 'Maximize']
+   |    | child_window(title="Maximize", control_type="Button")
+   |    | 
+   |    | Button - 'Close'    (L986, T1, R1033, B31)
+   |    | ['Button6', 'CloseButton', 'Close']
+   |    | child_window(title="Close", control_type="Button")
+   | 
+   | Menu - 'Application'    (L8, T31, R1032, B50)
+   | ['ApplicationMenu', 'Menu2', 'Application', 'Application0', 'Application1']
+   | child_window(title="Application", auto_id="MenuBar", control_type="MenuBar")
+   |    | 
+   |    | MenuItem - 'Application'    (L8, T31, R83, B50)
+   |    | ['MenuItem2', 'ApplicationMenuItem', 'Application2']
+   |    | child_window(title="Application", control_type="MenuItem")
+   |    | 
+   |    | MenuItem - 'Tools'    (L83, T31, R125, B50)
+   |    | ['ToolsMenuItem', 'MenuItem3', 'Tools']
+   |    | child_window(title="Tools", control_type="MenuItem")
+   |    | 
+   |    | MenuItem - 'Help'    (L125, T31, R164, B50)
+   |    | ['HelpMenuItem', 'MenuItem4', 'Help']
+   |    | child_window(title="Help", control_type="MenuItem")
+
+----- end of tree -----
+
+  [pass] the status line names what is missing, once: Indra OCR and Supertonic 3 are not installed. Open Download Models to install them.
+  [pass] the missing models are named in the status line: Indra OCR and Supertonic 3 are not installed. Open Download Models to install them.
+  [pass] no first-run question blocks the window: none
+  buttons found: ['Convert PDF  (Alt+1)', 'Convert your text into natural voice  (Alt+2)', 'Download Models  (Alt+3)', 'Minimize', 'Maximize', 'Close']
+  [pass] the page exposes real buttons: 6 buttons
+  [pass] the 'Convert PDF' button says its own shortcut: Convert PDF  (Alt+1)
+  [pass] 'Convert PDF' is enabled and visible (this desktop will not say whether it takes the keyboard): enabled=True visible=True; keyboard question failed: {'best_match': 'element', 'top_level_only': False, 'parent': <uia_element_info.UIAElementInfo - 'Convert PDF  (Alt+1)', Button, 66082>, 'backend': 'uia'}
+  [pass] the 'Convert your text into natural voice' button says its own shortcut: Convert your text into natural voice  (Alt+2)
+  [pass] 'Convert your text into natural voice' is enabled and visible (this desktop will not say whether it takes the keyboard): enabled=True visible=True; keyboard question failed: {'best_match': 'element', 'top_level_only': False, 'parent': <uia_element_info.UIAElementInfo - 'Convert your text into natural voice  (Alt+2)', Button, 66086>, 'backend': 'uia'}
+  [pass] the 'Download Models' button says its own shortcut: Download Models  (Alt+3)
+  [pass] 'Download Models' is enabled and visible (this desktop will not say whether it takes the keyboard): enabled=True visible=True; keyboard question failed: {'best_match': 'element', 'top_level_only': False, 'parent': <uia_element_info.UIAElementInfo - 'Download Models  (Alt+3)', Button, 66088>, 'backend': 'uia'}
+  focus visited: ['Convert your text into natural voice  (Alt+2)', 'Download Models  (Alt+3)', 'Convert PDF  (Alt+1)']
+  [pass] the tab key walks the page: 3 of 3 buttons reached: Convert PDF, Convert your text into natural voice, Download Models
+  [pass] the window title says which page is showing: Spasht — Download Models
+  model rows: ['Indra OCR. Not installed. 89 megabytes.', 'Supertonic 3. Not installed. 398 megabytes.', 'More models and features coming soon']
+  [pass] the page lists three rows: ['Indra OCR. Not installed. 89 megabytes.', 'Supertonic 3. Not installed. 398 megabytes.', 'More models and features coming soon']
+  [pass] the first row is the OCR model: ['Indra OCR. Not installed. 89 megabytes.', 'Supertonic 3. Not installed. 398 megabytes.', 'More models and features coming soon']
+  [pass] the second row is the speech model: ['Indra OCR. Not installed. 89 megabytes.', 'Supertonic 3. Not installed. 398 megabytes.', 'More models and features coming soon']
+  [pass] the last row says more are coming: ['Indra OCR. Not installed. 89 megabytes.', 'Supertonic 3. Not installed. 398 megabytes.', 'More models and features coming soon']
+  UI Automation tree written to C:\tmp\gui\uia-tree-download-models.txt
+
+----- download-models: UI Automation tree -----
+Control Identifiers:
+
+Dialog - 'Spasht — Download Models'    (L0, T0, R1040, B788)
+['Dialog', 'Spasht — Download Models', 'Spasht — Download ModelsDialog']
+child_window(title="Spasht — Download Models", control_type="Window")
+   | 
+   | Pane - ''    (L8, T51, R1032, B748)
+   | ['Pane', 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.Pane', 'Pane0', 'Pane1']
+   | child_window(auto_id="-31975", control_type="Pane")
+   |    | 
+   |    | Pane - 'panel'    (L8, T51, R1032, B748)
+   |    | ['Pane2', 'panelPane', 'panel']
+   |    | child_window(title="panel", auto_id="-31965", control_type="Pane")
+   |    |    | 
+   |    |    | Static - ''    (L20, T365, R1020, B399)
+   |    |    | ['Static', 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.Static', 'Static0', 'Static1', 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.Static0', 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.Static1']
+   |    |    | child_window(auto_id="-31964", control_type="Text")
+   |    |    | 
+   |    |    | Static - 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.'    (L20, T63, R1020, B133)
+   |    |    | ['Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.', 'Static2', 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.Static2', 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.0', 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.1']
+   |    |    | child_window(title="Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.", auto_id="-31963", control_type="Text")
+   |    |    | 
+   |    |    | ListBox - 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.'    (L20, T145, R1020, B285)
+   |    |    | ['ListBox', 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.2', 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.ListBox']
+   |    |    | child_window(title="Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.", auto_id="-31962", control_type="List")
+   |    |    |    | 
+   |    |    |    | ListItem - 'Indra OCR. Not installed. 89 megabytes.'    (L22, T147, R1018, B162)
+   |    |    |    | ['Indra OCR. Not installed. 89 megabytes.ListItem', 'Indra OCR. Not installed. 89 megabytes.', 'ListItem', 'ListItem0', 'ListItem1']
+   |    |    |    | child_window(title="Indra OCR. Not installed. 89 megabytes.", control_type="ListItem")
+   |    |    |    | 
+   |    |    |    | ListItem - 'Supertonic 3. Not installed. 398 megabytes.'    (L22, T162, R1018, B177)
+   |    |    |    | ['Supertonic 3. Not installed. 398 megabytes.', 'Supertonic 3. Not installed. 398 megabytes.ListItem', 'ListItem2']
+   |    |    |    | child_window(title="Supertonic 3. Not installed. 398 megabytes.", control_type="ListItem")
+   |    |    |    | 
+   |    |    |    | ListItem - 'More models and features coming soon'    (L22, T177, R1018, B192)
+   |    |    |    | ['More models and features coming soon', 'More models and features coming soonListItem', 'ListItem3']
+   |    |    |    | child_window(title="More models and features coming soon", control_type="ListItem")
+   |    |    | 
+   |    |    | Button - 'Download Model'    (L20, T297, R169, B341)
+   |    |    | ['Button', 'Download ModelButton', 'Download Model', 'Button0', 'Button1']
+   |    |    | child_window(title="Download Model", auto_id="-31961", control_type="Button")
+   |    |    | 
+   |    |    | Button - 'About'    (L177, T297, R252, B341)
+   |    |    | ['Button2', 'About', 'AboutButton']
+   |    |    | child_window(title="About", auto_id="-31960", control_type="Button")
+   | 
+   | Static - ''    (L16, T756, R1024, B772)
+   | ['Static3', 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.Static3']
+   | child_window(auto_id="-31974", control_type="Text")
+   | 
+   | TitleBar - ''    (L24, T3, R1032, B31)
+   | ['TitleBar']
+   |    | 
+   |    | Menu - 'System'    (L8, T8, R30, B30)
+   |    | ['System', 'SystemMenu', 'Menu', 'System0', 'System1', 'Menu0', 'Menu1']
+   |    | child_window(title="System", auto_id="MenuBar", control_type="MenuBar")
+   |    |    | 
+   |    |    | MenuItem - 'System'    (L8, T8, R30, B30)
+   |    |    | ['MenuItem', 'System2', 'SystemMenuItem', 'MenuItem0', 'MenuItem1']
+   |    |    | child_window(title="System", control_type="MenuItem")
+   |    | 
+   |    | Button - 'Minimize'    (L893, T1, R940, B31)
+   |    | ['Button3', 'Minimize', 'MinimizeButton']
+   |    | child_window(title="Minimize", control_type="Button")
+   |    | 
+   |    | Button - 'Maximize'    (L940, T1, R986, B31)
+   |    | ['Button4', 'MaximizeButton', 'Maximize']
+   |    | child_window(title="Maximize", control_type="Button")
+   |    | 
+   |    | Button - 'Close'    (L986, T1, R1033, B31)
+   |    | ['Button5', 'CloseButton', 'Close']
+   |    | child_window(title="Close", control_type="Button")
+   | 
+   | Menu - 'Application'    (L8, T31, R1032, B50)
+   | ['ApplicationMenu', 'Menu2', 'Application', 'Application0', 'Application1']
+   | child_window(title="Application", auto_id="MenuBar", control_type="MenuBar")
+   |    | 
+   |    | MenuItem - 'Application'    (L8, T31, R83, B50)
+   |    | ['MenuItem2', 'ApplicationMenuItem', 'Application2']
+   |    | child_window(title="Application", control_type="MenuItem")
+   |    | 
+   |    | MenuItem - 'Tools'    (L83, T31, R125, B50)
+   |    | ['ToolsMenuItem', 'MenuItem3', 'Tools']
+   |    | child_window(title="Tools", control_type="MenuItem")
+   |    | 
+   |    | MenuItem - 'Help'    (L125, T31, R164, B50)
+   |    | ['HelpMenuItem', 'MenuItem4', 'Help']
+   |    | child_window(title="Help", control_type="MenuItem")
+
+----- end of tree -----
+
+  [pass] Enter on the last row starts nothing: no dialog
+  window closed: the process ended by itself 0.2 seconds after its window was closed (exit code 0)
+
+=== real use, OCR models in place: launching D:\a\spasht\spasht\dist\Spasht.exe
+  process id 1792, its own output goes to C:\tmp\gui\app-real-use-ocr-models-in-place.log
+  [pass] the window appears with the title a screen reader announces: 'Spasht' (hwnd 197192)
+  [pass] the window is shown on the desktop: True
+  [pass] the window answers, so it is not hung: True
+  [pass] UI Automation reads the window's name: Spasht
+  UI Automation tree written to C:\tmp\gui\uia-tree-home.txt
+
+----- home: UI Automation tree -----
+Control Identifiers:
+
+Dialog - 'Spasht'    (L0, T0, R1040, B788)
+['Dialog', 'SpashtDialog', 'Spasht']
+child_window(title="Spasht", control_type="Window")
+   | 
+   | Pane - ''    (L8, T51, R1032, B748)
+   | ['Pane', 'Spasht home. Menu bar: Application, Tools, Help. Press Alt for the menu\nbar. Press F1 for all shortcuts.Pane', 'Pane0', 'Pane1']
+   | child_window(auto_id="-31975", control_type="Pane")
+   |    | 
+   |    | Pane - 'panel'    (L8, T51, R1032, B748)
+   |    | ['Pane2', 'panelPane', 'panel']
+   |    | child_window(title="panel", auto_id="-31972", control_type="Pane")
+   |    |    | 
+   |    |    | Static - 'Supertonic 3 is not installed. Open Download Models to install it.'    (L20, T330, R1020, B364)
+   |    |    | ['Supertonic 3 is not installed. Open Download Models to install it.Static', 'Supertonic 3 is not installed. Open Download Models to install it.', 'Static', 'Static0', 'Static1', 'Supertonic 3 is not installed. Open Download Models to install it.Static0', 'Supertonic 3 is not installed. Open Download Models to install it.Static1', 'Supertonic 3 is not installed. Open Download Models to install it.0', 'Supertonic 3 is not installed. Open Download Models to install it.1']
+   |    |    | child_window(title="Supertonic 3 is not installed. Open Download Models to install it.", auto_id="-31971", control_type="Text")
+   |    |    | 
+   |    |    | Static - 'Spasht home. Menu bar: Application, Tools, Help. Press Alt for the menu\nbar. Press F1 for all shortcuts.'    (L20, T63, R1020, B110)
+   |    |    | ['Static2', 'Spasht home. Menu bar: Application, Tools, Help. Press Alt for the menu\nbar. Press F1 for all shortcuts.', 'Spasht home. Menu bar: Application, Tools, Help. Press Alt for the menu\nbar. Press F1 for all shortcuts.Static']
+   |    |    | child_window(title="Spasht home. Menu bar: Application, Tools, Help. Press Alt for the menu\nbar. Press F1 for all shortcuts.", auto_id="-31970", control_type="Text")
+   |    |    | 
+   |    |    | Button - 'Convert PDF  (Alt+1)'    (L20, T122, R1020, B166)
+   |    |    | ['Button', 'Convert PDF  (Alt+1)', 'Convert PDF  (Alt+1)Button', 'Button0', 'Button1']
+   |    |    | child_window(title="Convert PDF  (Alt+1)", auto_id="-31969", control_type="Button")
+   |    |    | 
+   |    |    | Button - 'Convert your text into natural voice  (Alt+2)'    (L20, T178, R1020, B222)
+   |    |    | ['Button2', 'Convert your text into natural voice  (Alt+2)', 'Convert your text into natural voice  (Alt+2)Button']
+   |    |    | child_window(title="Convert your text into natural voice  (Alt+2)", auto_id="-31968", control_type="Button")
+   |    |    | 
+   |    |    | Button - 'Download Models  (Alt+3)'    (L20, T234, R1020, B278)
+   |    |    | ['Button3', 'Download Models  (Alt+3)Button', 'Download Models  (Alt+3)']
+   |    |    | child_window(title="Download Models  (Alt+3)", auto_id="-31967", control_type="Button")
+   |    |    | 
+   |    |    | Static - 'Press Alt for the menu bar. Press F1 for all shortcuts. Tab moves through the buttons on this page.'    (L20, T290, R536, B306)
+   |    |    | ['Press Alt for the menu bar. Press F1 for all shortcuts. Tab moves through the buttons on this page.Static', 'Press Alt for the menu bar. Press F1 for all shortcuts. Tab moves through the buttons on this page.', 'Static3']
+   |    |    | child_window(title="Press Alt for the menu bar. Press F1 for all shortcuts. Tab moves through the buttons on this page.", auto_id="-31966", control_type="Text")
+   | 
+   | Static - 'Supertonic 3 is not installed. Open Download Models to install it.'    (L16, T756, R1024, B772)
+   | ['Supertonic 3 is not installed. Open Download Models to install it.Static2', 'Supertonic 3 is not installed. Open Download Models to install it.2', 'Static4']
+   | child_window(title="Supertonic 3 is not installed. Open Download Models to install it.", auto_id="-31974", control_type="Text")
+   | 
+   | TitleBar - ''    (L24, T3, R1032, B31)
+   | ['TitleBar']
+   |    | 
+   |    | Menu - 'System'    (L8, T8, R30, B30)
+   |    | ['System', 'SystemMenu', 'Menu', 'System0', 'System1', 'Menu0', 'Menu1']
+   |    | child_window(title="System", auto_id="MenuBar", control_type="MenuBar")
+   |    |    | 
+   |    |    | MenuItem - 'System'    (L8, T8, R30, B30)
+   |    |    | ['MenuItem', 'System2', 'SystemMenuItem', 'MenuItem0', 'MenuItem1']
+   |    |    | child_window(title="System", control_type="MenuItem")
+   |    | 
+   |    | Button - 'Minimize'    (L893, T1, R940, B31)
+   |    | ['Button4', 'Minimize', 'MinimizeButton']
+   |    | child_window(title="Minimize", control_type="Button")
+   |    | 
+   |    | Button - 'Maximize'    (L940, T1, R986, B31)
+   |    | ['Button5', 'MaximizeButton', 'Maximize']
+   |    | child_window(title="Maximize", control_type="Button")
+   |    | 
+   |    | Button - 'Close'    (L986, T1, R1033, B31)
+   |    | ['Button6', 'CloseButton', 'Close']
+   |    | child_window(title="Close", control_type="Button")
+   | 
+   | Menu - 'Application'    (L8, T31, R1032, B50)
+   | ['ApplicationMenu', 'Menu2', 'Application', 'Application0', 'Application1']
+   | child_window(title="Application", auto_id="MenuBar", control_type="MenuBar")
+   |    | 
+   |    | MenuItem - 'Application'    (L8, T31, R83, B50)
+   |    | ['MenuItem2', 'ApplicationMenuItem', 'Application2']
+   |    | child_window(title="Application", control_type="MenuItem")
+   |    | 
+   |    | MenuItem - 'Tools'    (L83, T31, R125, B50)
+   |    | ['ToolsMenuItem', 'MenuItem3', 'Tools']
+   |    | child_window(title="Tools", control_type="MenuItem")
+   |    | 
+   |    | MenuItem - 'Help'    (L125, T31, R164, B50)
+   |    | ['HelpMenuItem', 'MenuItem4', 'Help']
+   |    | child_window(title="Help", control_type="MenuItem")
+
+----- end of tree -----
+
+  buttons found: ['Convert PDF  (Alt+1)', 'Convert your text into natural voice  (Alt+2)', 'Download Models  (Alt+3)', 'Minimize', 'Maximize', 'Close']
+  [pass] the page exposes real buttons: 6 buttons
+  [pass] the 'Convert PDF' button says its own shortcut: Convert PDF  (Alt+1)
+  [pass] 'Convert PDF' is enabled and visible (this desktop will not say whether it takes the keyboard): enabled=True visible=True; keyboard question failed: {'best_match': 'element', 'top_level_only': False, 'parent': <uia_element_info.UIAElementInfo - 'Convert PDF  (Alt+1)', Button, 131644>, 'backend': 'uia'}
+  [pass] the 'Convert your text into natural voice' button says its own shortcut: Convert your text into natural voice  (Alt+2)
+  [pass] 'Convert your text into natural voice' is enabled and visible (this desktop will not say whether it takes the keyboard): enabled=True visible=True; keyboard question failed: {'best_match': 'element', 'top_level_only': False, 'parent': <uia_element_info.UIAElementInfo - 'Convert your text into natural voice  (Alt+2)', Button, 131628>, 'backend': 'uia'}
+  [pass] the 'Download Models' button says its own shortcut: Download Models  (Alt+3)
+  [pass] 'Download Models' is enabled and visible (this desktop will not say whether it takes the keyboard): enabled=True visible=True; keyboard question failed: {'best_match': 'element', 'top_level_only': False, 'parent': <uia_element_info.UIAElementInfo - 'Download Models  (Alt+3)', Button, 131638>, 'backend': 'uia'}
+  focus visited: ['Convert your text into natural voice  (Alt+2)', 'Download Models  (Alt+3)', 'Convert PDF  (Alt+1)']
+  [pass] the tab key walks the page: 3 of 3 buttons reached: Convert PDF, Convert your text into natural voice, Download Models
+  UI Automation tree written to C:\tmp\gui\uia-tree-convert-window.txt
+
+----- convert-window: UI Automation tree -----
+Control Identifiers:
+
+Dialog - 'Convert PDF'    (L90, T0, R950, B720)
+['Dialog', 'Convert PDF', 'Convert PDFDialog']
+child_window(title="Convert PDF", control_type="Window")
+   | 
+   | Pane - 'panel'    (L98, T31, R942, B712)
+   | ['Pane', 'panelPane', 'panel']
+   | child_window(title="panel", auto_id="-31945", control_type="Pane")
+   |    | 
+   |    | Static - ''    (L110, T389, R930, B423)
+   |    | ['OCR modelStatic', 'Static', 'Static0', 'Static1', 'OCR modelStatic0', 'OCR modelStatic1']
+   |    | child_window(auto_id="-31944", control_type="Text")
+   |    | 
+   |    | Static - 'Convert PDF. Choose a PDF, then press Convert. Menu bar: Convert PDF,\nTools, Help.'    (L110, T43, R930, B90)
+   |    | ['Convert PDF. Choose a PDF, then press Convert. Menu bar: Convert PDF,\nTools, Help.', 'Convert PDF. Choose a PDF, then press Convert. Menu bar: Convert PDF,\nTools, Help.Static', 'Static2']
+   |    | child_window(title="Convert PDF. Choose a PDF, then press Convert. Menu bar: Convert PDF,\nTools, Help.", auto_id="-31943", control_type="Text")
+   |    | 
+   |    | Button - 'Open a PDF to convert  (Ctrl+O)'    (L110, T102, R930, B146)
+   |    | ['Button', 'Open a PDF to convert  (Ctrl+O)', 'Open a PDF to convert  (Ctrl+O)Button', 'Button0', 'Button1']
+   |    | child_window(title="Open a PDF to convert  (Ctrl+O)", auto_id="-31942", control_type="Button")
+   |    | 
+   |    | Button - 'Multiple PDF select  (Ctrl+Shift+O)'    (L110, T158, R930, B202)
+   |    | ['Button2', 'Multiple PDF select  (Ctrl+Shift+O)Button', 'Multiple PDF select  (Ctrl+Shift+O)']
+   |    | child_window(title="Multiple PDF select  (Ctrl+Shift+O)", auto_id="-31941", control_type="Button")
+   |    | 
+   |    | Static - 'OCR model'    (L110, T214, R172, B230)
+   |    | ['OCR modelStatic2', 'OCR model', 'Static3', 'OCR model0', 'OCR model1']
+   |    | child_window(title="OCR model", auto_id="-31938", control_type="Text")
+   |    | 
+   |    | ComboBox - 'OCR model'    (L110, T230, R930, B253)
+   |    | ['ComboBox', 'OCR modelComboBox', 'OCR model2']
+   |    | child_window(title="OCR model", auto_id="-31937", control_type="ComboBox")
+   |    |    | 
+   |    |    | Static - 'OCR model'    (L3, T3, R800, B20)
+   |    |    | ['OCR modelStatic3', 'OCR model3', 'Static4']
+   |    |    | child_window(title="OCR model", control_type="Text")
+   |    |    | 
+   |    |    | Button - 'Open'    (L914, T231, R929, B252)
+   |    |    | ['Button3', 'Open', 'OpenButton']
+   |    |    | child_window(title="Open", auto_id="DropDown", control_type="Button")
+   |    | 
+   |    | Button - 'Convert  (Ctrl+Enter)'    (L110, T265, R930, B309)
+   |    | ['Button4', 'Convert  (Ctrl+Enter)', 'Convert  (Ctrl+Enter)Button']
+   |    | child_window(title="Convert  (Ctrl+Enter)", auto_id="-31936", control_type="Button")
+   |    | 
+   |    | Button - 'Listen  (Ctrl+L)'    (L110, T321, R930, B365)
+   |    | ['Button5', 'Listen  (Ctrl+L)Button', 'Listen  (Ctrl+L)']
+   |    | child_window(title="Listen  (Ctrl+L)", auto_id="-31935", control_type="Button")
+   | 
+   | TitleBar - ''    (L114, T3, R942, B31)
+   | ['TitleBar']
+   |    | 
+   |    | Menu - 'System'    (L98, T8, R120, B30)
+   |    | ['System', 'SystemMenu', 'Menu', 'System0', 'System1']
+   |    | child_window(title="System", auto_id="MenuBar", control_type="MenuBar")
+   |    |    | 
+   |    |    | MenuItem - 'System'    (L98, T8, R120, B30)
+   |    |    | ['MenuItem', 'System2', 'SystemMenuItem']
+   |    |    | child_window(title="System", control_type="MenuItem")
+   |    | 
+   |    | Button - 'Minimize'    (L803, T1, R850, B31)
+   |    | ['Button6', 'Minimize', 'MinimizeButton']
+   |    | child_window(title="Minimize", control_type="Button")
+   |    | 
+   |    | Button - 'Maximize'    (L850, T1, R896, B31)
+   |    | ['Button7', 'MaximizeButton', 'Maximize']
+   |    | child_window(title="Maximize", control_type="Button")
+   |    | 
+   |    | Button - 'Close'    (L896, T1, R943, B31)
+   |    | ['Button8', 'CloseButton', 'Close']
+   |    | child_window(title="Close", control_type="Button")
+
+----- end of tree -----
+
+  [pass] Convert PDF opens as a window of its own: Convert PDF
+  [pass] the main window stays open behind it: Spasht
+  buttons found: ['Open a PDF to convert  (Ctrl+O)', 'Multiple PDF select  (Ctrl+Shift+O)', 'Open', 'Convert  (Ctrl+Enter)', 'Listen  (Ctrl+L)', 'Minimize', 'Maximize', 'Close']
+  [pass] the page exposes real buttons: 8 buttons
+  [pass] the 'Open a PDF to convert' button says its own shortcut: Open a PDF to convert  (Ctrl+O)
+  [pass] 'Open a PDF to convert' is enabled and visible (this desktop will not say whether it takes the keyboard): enabled=True visible=True; keyboard question failed: {'best_match': 'element', 'top_level_only': False, 'parent': <uia_element_info.UIAElementInfo - 'Open a PDF to convert  (Ctrl+O)', Button, 131458>, 'backend': 'uia'}
+  [pass] the 'Multiple PDF select' button says its own shortcut: Multiple PDF select  (Ctrl+Shift+O)
+  [pass] 'Multiple PDF select' is enabled and visible (this desktop will not say whether it takes the keyboard): enabled=True visible=True; keyboard question failed: {'best_match': 'element', 'top_level_only': False, 'parent': <uia_element_info.UIAElementInfo - 'Multiple PDF select  (Ctrl+Shift+O)', Button, 197004>, 'backend': 'uia'}
+  [pass] Convert is there but asleep until a PDF is chosen: enabled=False
+  UI Automation tree written to C:\tmp\gui\uia-tree-ctrl-o-file-dialog.txt
+
+----- ctrl-o-file-dialog: UI Automation tree -----
+Control Identifiers:
+
+Dialog - 'Choose a PDF'    (L98, T31, R723, B511)
+['Dialog', 'Choose a PDF', 'Choose a PDFDialog']
+child_window(title="Choose a PDF", control_type="Window")
+   | 
+   | Pane - ''    (L106, T117, R715, B422)
+   | ['Pane', 'Pane0', 'Pane1']
+   |    | 
+   |    | Toolbar - 'Command Module'    (L106, T117, R715, B148)
+   |    | ['Command Module', 'Toolbar', 'Command ModuleToolbar', 'Toolbar0', 'Toolbar1']
+   |    | child_window(title="Command Module", auto_id="FolderBandModuleInner", control_type="ToolBar")
+   |    |    | 
+   |    |    | Button - '&Help'    (L678, T119, R706, B145)
+   |    |    | ['Button', '&Help', '&HelpButton', 'Button0', 'Button1']
+   |    |    | child_window(title="&Help", auto_id="HelpButton", control_type="Button")
+   |    |    | 
+   |    |    | CheckBox - 'Preview pane'    (L642, T119, R670, B145)
+   |    |    | ['CheckBox', 'Preview paneCheckBox', 'Preview pane']
+   |    |    | child_window(title="Preview pane", auto_id="PreviewButton", control_type="CheckBox")
+   |    |    | 
+   |    |    | SplitButton - 'Details'    (L587, T119, R642, B145)
+   |    |    | ['DetailsSplitButton', 'Details', 'SplitButton', 'SplitButton0', 'SplitButton1']
+   |    |    | child_window(title="Details", auto_id="ViewControl", control_type="SplitButton")
+   |    |    |    | 
+   |    |    |    | Button - 'View Slider'    (L614, T119, R632, B145)
+   |    |    |    | ['Button2', 'View Slider', 'View SliderButton']
+   |    |    |    | child_window(title="View Slider", auto_id="SplitMenuButton", control_type="Button")
+   |    |    | 
+   |    |    | Button - 'Organize'    (L109, T119, R200, B145)
+   |    |    | ['Button3', 'OrganizeButton', 'Organize']
+   |    |    | child_window(title="Organize", auto_id="{7DDC1264-7E4D-4F74-BBC0-D191987C8D0F}", control_type="Button")
+   |    |    | 
+   |    |    | Button - 'New folder'    (L200, T119, R288, B145)
+   |    |    | ['Button4', 'New folderButton', 'New folder']
+   |    |    | child_window(title="New folder", auto_id="{E44616AD-6DF1-4B94-85A4-E465AE8A19DB}", control_type="Button")
+   |    | 
+   |    | Pane - 'Control Host'    (L108, T148, R262, B422)
+   |    | ['Pane2', 'Control Host', 'Control HostPane']
+   |    | child_window(title="Control Host", auto_id="ProperTreeHost", control_type="Pane")
+   |    |    | 
+   |    |    | TreeView - 'Navigation Pane'    (L108, T148, R262, B422)
+   |    |    | ['Navigation PaneTreeView', 'Navigation Pane', 'TreeView', 'TreeView0', 'TreeView1']
+   |    |    | child_window(title="Navigation Pane", auto_id="100", control_type="Tree")
+   |    |    |    | 
+   |    |    |    | ScrollBar - 'Vertical'    (L245, T148, R262, B422)
+   |    |    |    | ['ScrollBar', 'Vertical', 'VerticalScrollBar', 'ScrollBar0', 'ScrollBar1']
+   |    |    |    | child_window(title="Vertical", auto_id="NonClientVerticalScrollBar", control_type="ScrollBar")
+   |    |    |    |    | 
+   |    |    |    |    | Button - 'Line up'    (L245, T148, R262, B165)
+   |    |    |    |    | ['Button5', 'Line up', 'Line upButton']
+   |    |    |    |    | child_window(title="Line up", auto_id="UpButton", control_type="Button")
+   |    |    |    |    | 
+   |    |    |    |    | Thumb - 'Position'    (L245, T165, R262, B285)
+   |    |    |    |    | ['PositionThumb', 'Position', 'Thumb', 'PositionThumb0', 'PositionThumb1', 'Position0', 'Position1', 'Thumb0', 'Thumb1']
+   |    |    |    |    | child_window(title="Position", auto_id="ScrollbarThumb", control_type="Thumb")
+   |    |    |    |    | 
+   |    |    |    |    | Button - 'Page down'    (L245, T285, R262, B405)
+   |    |    |    |    | ['Button6', 'Page down', 'Page downButton']
+   |    |    |    |    | child_window(title="Page down", auto_id="DownPageButton", control_type="Button")
+   |    |    |    |    | 
+   |    |    |    |    | Button - 'Line down'    (L245, T405, R262, B422)
+   |    |    |    |    | ['Button7', 'Line down', 'Line downButton']
+   |    |    |    |    | child_window(title="Line down", auto_id="DownButton", control_type="Button")
+   |    |    |    | 
+   |    |    |    | TreeItem - 'Desktop'    (L0, T0, R0, B0)
+   |    |    |    | ['TreeItem', 'Desktop', 'DesktopTreeItem', 'TreeItem0', 'TreeItem1']
+   |    |    |    | child_window(title="Desktop", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'Home'    (L159, T154, R196, B186)
+   |    |    |    |    | ['HomeTreeItem', 'TreeItem2', 'Home']
+   |    |    |    |    | child_window(title="Home", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'Gallery'    (L159, T186, R199, B218)
+   |    |    |    |    | ['GalleryTreeItem', 'Gallery', 'TreeItem3']
+   |    |    |    |    | child_window(title="Gallery", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'Start of Quick Access - Desktop (pinned)'    (L159, T250, R206, B282)
+   |    |    |    |    | ['TreeItem4', 'Start of Quick Access - Desktop (pinned)TreeItem', 'Start of Quick Access - Desktop (pinned)']
+   |    |    |    |    | child_window(title="Start of Quick Access - Desktop (pinned)", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'Downloads (pinned)'    (L159, T282, R222, B314)
+   |    |    |    |    | ['TreeItem5', 'Downloads (pinned)', 'Downloads (pinned)TreeItem']
+   |    |    |    |    | child_window(title="Downloads (pinned)", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'Documents (pinned)'    (L159, T314, R224, B346)
+   |    |    |    |    | ['Documents (pinned)', 'TreeItem6', 'Documents (pinned)TreeItem']
+   |    |    |    |    | child_window(title="Documents (pinned)", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'Pictures (pinned)'    (L159, T346, R205, B378)
+   |    |    |    |    | ['TreeItem7', 'Pictures (pinned)TreeItem', 'Pictures (pinned)']
+   |    |    |    |    | child_window(title="Pictures (pinned)", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'Music (pinned)'    (L159, T378, R195, B410)
+   |    |    |    |    | ['Music (pinned)', 'TreeItem8', 'Music (pinned)TreeItem']
+   |    |    |    |    | child_window(title="Music (pinned)", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'End of Quick Access - Videos (pinned)'    (L159, T410, R198, B422)
+   |    |    |    |    | ['TreeItem9', 'End of Quick Access - Videos (pinned)TreeItem', 'End of Quick Access - Videos (pinned)']
+   |    |    |    |    | child_window(title="End of Quick Access - Videos (pinned)", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'This PC'    (L0, T0, R0, B0)
+   |    |    |    |    | ['TreeItem10', 'This PC', 'This PCTreeItem']
+   |    |    |    |    | child_window(title="This PC", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'Temp (D:)'    (L0, T0, R0, B0)
+   |    |    |    |    | ['Temp (D:)TreeItem', 'Temp (D:)', 'TreeItem11']
+   |    |    |    |    | child_window(title="Temp (D:)", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'Network'    (L0, T0, R0, B0)
+   |    |    |    |    | ['NetworkTreeItem', 'TreeItem12', 'Network']
+   |    |    |    |    | child_window(title="Network", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'Linux'    (L0, T0, R0, B0)
+   |    |    |    |    | ['Linux', 'TreeItem13', 'LinuxTreeItem']
+   |    |    |    |    | child_window(title="Linux", control_type="TreeItem")
+   |    | 
+   |    | Pane - 'Shell Folder View'    (L266, T148, R715, B422)
+   |    | ['Shell Folder ViewPane', 'Pane3', 'Shell Folder View']
+   |    | child_window(title="Shell Folder View", auto_id="listview", control_type="Pane")
+   |    |    | 
+   |    |    | ListBox - 'Items View'    (L266, T148, R715, B422)
+   |    |    | ['ListBox', 'Items View', 'Items ViewListBox']
+   |    |    | child_window(title="Items View", control_type="List")
+   |    |    |    | 
+   |    |    |    | ScrollBar - 'Horizontal'    (L266, T405, R715, B422)
+   |    |    |    | ['Horizontal', 'ScrollBar2', 'HorizontalScrollBar']
+   |    |    |    | child_window(title="Horizontal", auto_id="HorizontalScrollBar", control_type="ScrollBar")
+   |    |    |    |    | 
+   |    |    |    |    | Button - 'Column left'    (L266, T405, R283, B422)
+   |    |    |    |    | ['Button8', 'Column left', 'Column leftButton']
+   |    |    |    |    | child_window(title="Column left", auto_id="UpButton", control_type="Button")
+   |    |    |    |    | 
+   |    |    |    |    | Thumb - 'Position'    (L283, T405, R581, B422)
+   |    |    |    |    | ['PositionThumb2', 'Position2', 'Thumb2']
+   |    |    |    |    | child_window(title="Position", auto_id="ScrollbarThumb", control_type="Thumb")
+   |    |    |    |    | 
+   |    |    |    |    | Button - 'Page right'    (L581, T405, R698, B422)
+   |    |    |    |    | ['Button9', 'Page rightButton', 'Page right']
+   |    |    |    |    | child_window(title="Page right", auto_id="DownPageButton", control_type="Button")
+   |    |    |    |    | 
+   |    |    |    |    | Button - 'Column right'    (L698, T405, R715, B422)
+   |    |    |    |    | ['Button10', 'Column right', 'Column rightButton']
+   |    |    |    |    | child_window(title="Column right", auto_id="DownButton", control_type="Button")
+   |    |    |    | 
+   |    |    |    | Header - 'Header'    (L266, T148, R892, B173)
+   |    |    |    | ['Header', 'HeaderHeader']
+   |    |    |    | child_window(title="Header", control_type="Header")
+   |    |    |    |    | 
+   |    |    |    |    | SplitButton - 'Name'    (L266, T148, R538, B173)
+   |    |    |    |    | ['Name', 'NameSplitButton', 'SplitButton2']
+   |    |    |    |    | child_window(title="Name", auto_id="System.ItemNameDisplay", control_type="SplitButton")
+   |    |    |    |    |    | 
+   |    |    |    |    |    | Button - 'Filter dropdown'    (L522, T148, R537, B173)
+   |    |    |    |    |    | ['Button11', 'Filter dropdown', 'Filter dropdownButton', 'Filter dropdown0', 'Filter dropdown1', 'Filter dropdownButton0', 'Filter dropdownButton1']
+   |    |    |    |    |    | child_window(title="Filter dropdown", auto_id="DropDown", control_type="Button")
+   |    |    |    |    | 
+   |    |    |    |    | SplitButton - 'Date modified'    (L538, T148, R682, B173)
+   |    |    |    |    | ['Date modified', 'Date modifiedSplitButton', 'SplitButton3']
+   |    |    |    |    | child_window(title="Date modified", auto_id="System.DateModified", control_type="SplitButton")
+   |    |    |    |    |    | 
+   |    |    |    |    |    | Button - 'Filter dropdown'    (L666, T148, R681, B173)
+   |    |    |    |    |    | ['Button12', 'Filter dropdown2', 'Filter dropdownButton2']
+   |    |    |    |    |    | child_window(title="Filter dropdown", auto_id="DropDown", control_type="Button")
+   |    |    |    |    | 
+   |    |    |    |    | SplitButton - 'Type'    (L682, T148, R802, B173)
+   |    |    |    |    | ['Type', 'TypeSplitButton', 'SplitButton4']
+   |    |    |    |    | child_window(title="Type", auto_id="System.ItemTypeText", control_type="SplitButton")
+   |    |    |    |    |    | 
+   |    |    |    |    |    | Button - 'Filter dropdown'    (L786, T148, R801, B173)
+   |    |    |    |    |    | ['Button13', 'Filter dropdown3', 'Filter dropdownButton3']
+   |    |    |    |    |    | child_window(title="Filter dropdown", auto_id="DropDown", control_type="Button")
+   |    |    |    |    | 
+   |    |    |    |    | SplitButton - 'Size'    (L802, T148, R882, B173)
+   |    |    |    |    | ['Size', 'SizeSplitButton', 'SplitButton5']
+   |    |    |    |    | child_window(title="Size", auto_id="System.Size", control_type="SplitButton")
+   |    |    |    |    |    | 
+   |    |    |    |    |    | Button - 'Filter dropdown'    (L866, T148, R881, B173)
+   |    |    |    |    |    | ['Button14', 'Filter dropdown4', 'Filter dropdownButton4']
+   |    |    |    |    |    | child_window(title="Filter dropdown", auto_id="DropDown", control_type="Button")
+   |    |    |    | 
+   |    |    |    | ListItem - 'Visual Studio 18'    (L280, T179, R878, B203)
+   |    |    |    | ['Visual Studio 18', 'ListItem', 'Visual Studio 18ListItem']
+   |    |    |    | child_window(title="Visual Studio 18", auto_id="0", control_type="ListItem")
+   |    |    |    |    | 
+   |    |    |    |    | Edit - 'Name'    (L302, T182, R538, B201)
+   |    |    |    |    | ['Edit', 'Edit0', 'Edit1']
+   |    |    |    |    | child_window(title="Name", auto_id="System.ItemNameDisplay", control_type="Edit")
+   |    |    |    |    | 
+   |    |    |    |    | Edit - 'Date modified'    (L538, T182, R682, B201)
+   |    |    |    |    | ['Edit2']
+   |    |    |    |    | child_window(title="Date modified", auto_id="System.DateModified", control_type="Edit")
+   |    |    |    |    | 
+   |    |    |    |    | Edit - 'Type'    (L682, T182, R802, B201)
+   |    |    |    |    | ['Edit3']
+   |    |    |    |    | child_window(title="Type", auto_id="System.ItemTypeText", control_type="Edit")
+   |    |    |    |    | 
+   |    |    |    |    | Edit - 'Size'    (L802, T182, R882, B201)
+   |    |    |    |    | ['Edit4']
+   |    |    |    |    | child_window(title="Size", auto_id="System.Size", control_type="Edit")
+   |    | 
+   |    | TreeView - 'Application Controls'    (L0, T0, R0, B0)
+   |    | ['Application Controls', 'Application ControlsTreeView', 'TreeView2']
+   |    | child_window(title="Application Controls", auto_id="AppControlsModuleInner", control_type="Tree")
+   | 
+   | Static - 'File name:'    (L236, T435, R290, B450)
+   | ['File name:', 'File name:Static', 'Static', 'File name:0', 'File name:1', 'Static0', 'Static1']
+   | child_window(title="File name:", auto_id="1090", control_type="Text")
+   | 
+   | ComboBox - 'File name:'    (L295, T431, R498, B455)
+   | ['File name:2', 'ComboBox', 'File name:ComboBox', 'ComboBox0', 'ComboBox1']
+   | child_window(title="File name:", auto_id="1148", control_type="ComboBox")
+   |    | 
+   |    | Edit - 'File name:'    (L299, T436, R478, B451)
+   |    | ['Edit5', 'File name:Edit']
+   |    | child_window(title="File name:", auto_id="1148", control_type="Edit")
+   |    | 
+   |    | Button - 'Open'    (L482, T432, R497, B454)
+   |    | ['Button15', 'Open', 'OpenButton', 'Open0', 'Open1', 'OpenButton0', 'OpenButton1']
+   |    | child_window(title="Open", auto_id="DropDown", control_type="Button")
+   | 
+   | ComboBox - 'Files of type:'    (L510, T431, R698, B454)
+   | ['ComboBox2', 'Files of type:ComboBox', 'Files of type:', 'Files of type:0', 'Files of type:1']
+   | child_window(title="Files of type:", auto_id="1136", control_type="ComboBox")
+   |    | 
+   |    | Static - 'Files of type:'    (L3, T3, R168, B20)
+   |    | ['Files of type:Static', 'Static2', 'Files of type:2']
+   |    | child_window(title="Files of type:", control_type="Text")
+   |    | 
+   |    | Button - 'Open'    (L682, T432, R697, B453)
+   |    | ['Button16', 'Open2', 'OpenButton2']
+   |    | child_window(title="Open", auto_id="DropDown", control_type="Button")
+   | 
+   | Button - 'Open'    (L510, T460, R598, B486)
+   | ['Button17', 'Open3', 'OpenButton3']
+   | child_window(title="Open", auto_id="1", control_type="Button")
+   | 
+   | Button - 'Cancel'    (L610, T460, R698, B486)
+   | ['Button18', 'Cancel', 'CancelButton']
+   | child_window(title="Cancel", auto_id="2", control_type="Button")
+   | 
+   | Thumb - ''    (L698, T486, R715, B503)
+   | ['File name:Thumb', 'Thumb3']
+   | 
+   | Pane - ''    (L106, T62, R715, B117)
+   | ['Pane4']
+   | child_window(auto_id="40965", control_type="Pane")
+   |    | 
+   |    | Pane - ''    (L106, T71, R206, B105)
+   |    | ['Pane5']
+   |    |    | 
+   |    |    | Toolbar - 'Navigation buttons'    (L110, T73, R206, B105)
+   |    |    | ['Navigation buttons', 'Toolbar2', 'Navigation buttonsToolbar']
+   |    |    | child_window(title="Navigation buttons", control_type="ToolBar")
+   |    |    |    | 
+   |    |    |    | Button - 'Back (Alt + Left Arrow)'    (L110, T73, R145, B105)
+   |    |    |    | ['Button19', 'Back (Alt + Left Arrow)Button', 'Back (Alt + Left Arrow)']
+   |    |    |    | child_window(title="Back (Alt + Left Arrow)", control_type="Button")
+   |    |    |    | 
+   |    |    |    | Button - 'Forward (Alt + Right Arrow)'    (L145, T73, R180, B105)
+   |    |    |    | ['Button20', 'Forward (Alt + Right Arrow)', 'Forward (Alt + Right Arrow)Button']
+   |    |    |    | child_window(title="Forward (Alt + Right Arrow)", control_type="Button")
+   |    |    |    | 
+   |    |    |    | Button - 'Recent locations'    (L180, T73, R200, B105)
+   |    |    |    | ['Button21', 'Recent locationsButton', 'Recent locations']
+   |    |    |    | child_window(title="Recent locations", control_type="Button")
+   |    | 
+   |    | Pane - ''    (L206, T70, R242, B106)
+   |    | ['Pane6']
+   |    |    | 
+   |    |    | Toolbar - 'Up band'    (L206, T73, R242, B109)
+   |    |    | ['Toolbar3', 'Up band', 'Up bandToolbar']
+   |    |    | child_window(title="Up band", control_type="ToolBar")
+   |    |    |    | 
+   |    |    |    | Button - 'Up to "Desktop" (Alt + Up Arrow)'    (L206, T73, R239, B106)
+   |    |    |    | ['Button22', 'Up to "Desktop" (Alt + Up Arrow)', 'Up to "Desktop" (Alt + Up Arrow)Button']
+   |    |    |    | child_window(title="Up to "Desktop" (Alt + Up Arrow)", control_type="Button")
+   |    | 
+   |    | Pane - ''    (L242, T62, R490, B114)
+   |    | ['Pane7']
+   |    | child_window(auto_id="41477", control_type="Pane")
+   |    |    | 
+   |    |    | Progress - 'Loading'    (L244, T72, R488, B106)
+   |    |    | ['Progress', 'Loading', 'LoadingProgress']
+   |    |    | child_window(title="Loading", control_type="ProgressBar")
+   |    |    |    | 
+   |    |    |    | Pane - ''    (L244, T72, R420, B106)
+   |    |    |    | ['Pane8']
+   |    |    |    |    | 
+   |    |    |    |    | Toolbar - 'Address: Documents'    (L250, T72, R420, B106)
+   |    |    |    |    | ['Address: Documents', 'Toolbar4', 'Address: DocumentsToolbar']
+   |    |    |    |    | child_window(title="Address: Documents", auto_id="1001", control_type="ToolBar")
+   |    |    |    |    |    | 
+   |    |    |    |    |    | SplitButton - 'All locations'    (L250, T72, R285, B105)
+   |    |    |    |    |    | ['All locations', 'All locationsSplitButton', 'SplitButton6']
+   |    |    |    |    |    | child_window(title="All locations", control_type="SplitButton")
+   |    |    |    |    |    | 
+   |    |    |    |    |    | SplitButton - 'Documents'    (L285, T72, R369, B105)
+   |    |    |    |    |    | ['Documents', 'DocumentsSplitButton', 'SplitButton7']
+   |    |    |    |    |    | child_window(title="Documents", control_type="SplitButton")
+   |    |    |    | 
+   |    |    |    | Toolbar - 'Address band'    (L420, T72, R488, B106)
+   |    |    |    | ['Toolbar5', 'Address band', 'Address bandToolbar']
+   |    |    |    | child_window(title="Address band", control_type="ToolBar")
+   |    |    |    |    | 
+   |    |    |    |    | Button - 'Previous Locations'    (L420, T72, R454, B106)
+   |    |    |    |    | ['Button23', 'Previous Locations', 'Previous LocationsButton']
+   |    |    |    |    | child_window(title="Previous Locations", control_type="Button")
+   |    |    |    |    | 
+   |    |    |    |    | Button - 'Refresh "Documents" (F5)'    (L454, T72, R488, B106)
+   |    |    |    |    | ['Button24', 'Refresh "Documents" (F5)', 'Refresh "Documents" (F5)Button']
+   |    |    |    |    | child_window(title="Refresh "Documents" (F5)", control_type="Button")
+   |    | 
+   |    | Pane - ''    (L500, T68, R704, B108)
+   |    | ['Pane9']
+   |    |    | 
+   |    |    | Pane - ''    (L500, T71, R704, B107)
+   |    |    | ['Pane10']
+   |    |    |    | 
+   |    |    |    | Pane - ''    (L505, T71, R699, B107)
+   |    |    |    | ['Pane11']
+   |    |    |    |    | 
+   |    |    |    |    | Edit - '\r'    (L507, T81, R665, B96)
+   |    |    |    |    | ['Edit6']
+   |    |    |    |    | child_window(title="\r", auto_id="SearchEditBox", control_type="Edit")
+   |    |    |    |    | 
+   |    |    |    |    | Button - 'Search'    (L669, T71, R697, B107)
+   |    |    |    |    | ['Button25', 'SearchButton', 'Search']
+   |    |    |    |    | child_window(title="Search", auto_id="SearchBoxSearchButton", control_type="Button")
+   | 
+   | TitleBar - ''    (L106, T34, R715, B62)
+   | ['TitleBar']
+   |    | 
+   |    | Button - 'Close'    (L682, T32, R716, B62)
+   |    | ['Button26', 'CloseButton', 'Close']
+   |    | child_window(title="Close", control_type="Button")
+
+----- end of tree -----
+
+  [pass] Ctrl+O opens a file dialog with somewhere to type a path: 1 edit boxes
+  [pass] the path can be typed into the dialog: C:\tmp\gui\input.pdf
+  [pass] the chosen PDF is named in the status line: Selected PDF: input.pdf
+  [pass] the button takes the file's own name: input.pdf
+  UI Automation tree written to C:\tmp\gui\uia-tree-conversion-progress.txt
+
+----- conversion-progress: UI Automation tree -----
+Control Identifiers:
+
+Dialog - 'Converting 1 file'    (L78, T78, R758, B538)
+['Dialog', 'Converting 1 file', 'Converting 1 fileDialog', 'Converting 1 file0', 'Converting 1 file1']
+child_window(title="Converting 1 file", control_type="Window")
+   | 
+   | Pane - 'panel'    (L86, T109, R750, B530)
+   | ['Pane', 'panelPane', 'panel']
+   | child_window(title="panel", auto_id="-31928", control_type="Pane")
+   |    | 
+   |    | Static - 'Converting 1 file'    (L96, T119, R740, B163)
+   |    | ['Converting 1 fileStatic', 'Converting 1 file2', 'Static']
+   |    | child_window(title="Converting 1 file", auto_id="-31927", control_type="Text")
+   |    | 
+   |    | ListBox - 'Converting 1 file'    (L96, T173, R740, B431)
+   |    | ['ListBox', 'Converting 1 file3', 'Converting 1 fileListBox']
+   |    | child_window(title="Converting 1 file", auto_id="-31926", control_type="List")
+   |    |    | 
+   |    |    | ListItem - 'Percentage: 1 percent'    (L98, T175, R738, B190)
+   |    |    | ['Percentage: 1 percent', 'Percentage: 1 percentListItem', 'ListItem', 'ListItem0', 'ListItem1']
+   |    |    | child_window(title="Percentage: 1 percent", control_type="ListItem")
+   |    |    | 
+   |    |    | ListItem - 'What it is doing now: Reading input.pdf'    (L98, T190, R738, B205)
+   |    |    | ['What it is doing now: Reading input.pdf', 'ListItem2', 'What it is doing now: Reading input.pdfListItem']
+   |    |    | child_window(title="What it is doing now: Reading input.pdf", control_type="ListItem")
+   |    | 
+   |    | Progress - ''    (L96, T441, R740, B456)
+   |    | ['Converting 1 fileProgress', 'Progress']
+   |    | child_window(auto_id="-31925", control_type="ProgressBar")
+   |    | 
+   |    | Button - 'Stop  (Escape)'    (L605, T476, R732, B520)
+   |    | ['Button', 'Stop  (Escape)Button', 'Stop  (Escape)', 'Button0', 'Button1']
+   |    | child_window(title="Stop  (Escape)", auto_id="-31924", control_type="Button")
+   | 
+   | TitleBar - ''    (L102, T81, R750, B109)
+   | ['TitleBar']
+   |    | 
+   |    | Menu - 'System'    (L86, T86, R108, B108)
+   |    | ['System', 'SystemMenu', 'Menu', 'System0', 'System1']
+   |    | child_window(title="System", auto_id="MenuBar", control_type="MenuBar")
+   |    |    | 
+   |    |    | MenuItem - 'System'    (L86, T86, R108, B108)
+   |    |    | ['MenuItem', 'System2', 'SystemMenuItem']
+   |    |    | child_window(title="System", control_type="MenuItem")
+   |    | 
+   |    | Button - 'Minimize'    (L611, T79, R658, B109)
+   |    | ['Button2', 'Minimize', 'MinimizeButton']
+   |    | child_window(title="Minimize", control_type="Button")
+   |    | 
+   |    | Button - 'Maximize'    (L658, T79, R704, B109)
+   |    | ['Button3', 'MaximizeButton', 'Maximize']
+   |    | child_window(title="Maximize", control_type="Button")
+   |    | 
+   |    | Button - 'Close'    (L704, T79, R751, B109)
+   |    | ['Button4', 'CloseButton', 'Close']
+   |    | child_window(title="Close", control_type="Button")
+
+----- end of tree -----
+
+  [pass] the input window goes away while the work runs:   hwnd=131642    pid=1792   visible=False enabled=True  class=tooltips_class32             title=''
+  hwnd=131846    pid=1792   visible=True  enabled=True  class=wxWindowNR                   title='Converting 1 file'
+  hwnd=131652    pid=1792   visible=False enabled=True  class=WMPVideoCtrlNotifyWndClass00007FFC972E7C70 title='WMPVideoCtrlNotifyWndClass00007FFC972E7C70'
+  hwnd=197192    pid=1792   visible=True  enabled=True  class=wxWindowNR                   title='Spasht'
+  hwnd=197156    pid=1792   visible=False enabled=True  class=wxWindowNR                   title='Convert PDF'
+  hwnd=66238     pid=1792   visible=False enabled=True  class=WorkerW                      title=''
+  hwnd=66130     pid=1792   visible=False enabled=True  class=ComboLBox                    title=''
+  hwnd=262680    pid=1792   visible=False enabled=True  class=wxTimerHiddenWindow          title=''
+  hwnd=262466    pid=1792   visible=False enabled=True  class=WMPMessenger                 title=''
+  hwnd=196998    pid=1792   visible=False enabled=True  class=GDI+ Hook Window Class       title='GDI+ Window (Spasht.exe)'
+  hwnd=721018    pid=1792   visible=False enabled=True  class=wxDisplayHiddenWindow        title=''
+  hwnd=197146    pid=1792   visible=False enabled=False class=MSCTFIME UI                  title='MSCTFIME UI'
+  hwnd=590212    pid=1792   visible=False enabled=False class=IME                          title='Default IME'
+  hwnd=66240     pid=1792   visible=False enabled=False class=IME                          title='Default IME'
+  hwnd=262352    pid=1792   visible=False enabled=False class=IME                          title='Default IME'
+  [pass] the main window is neither hidden nor disabled during the work: visible=True enabled=True
+  status now: 'What it is doing now: Reading input.pdf'
+  status now: 'What it is doing now: Read page 1 of 3'
+  status now: 'What it is doing now: Read page 2 of 3'
+  status now: 'What it is doing now: Building the Word document'
+  status now: 'What it is doing now: Checking the text'
+  status now: 'What it is doing now: Checking the Word file'
+  [pass] the live status changes while the page is read: 12 steps: ['Percentage: 1 percent', 'What it is doing now: Reading input.pdf', 'Percentage: 28 percent', 'What it is doing now: Read page 1 of 3', 'Percentage: 57 percent', 'What it is doing now: Read page 2 of 3', 'Percentage: 90 percent', 'What it is doing now: Building the Word document', 'Percentage: 92 percent', 'What it is doing now: Checking the text']
+  [pass] the steps name the page being read: Percentage: 1 percent | What it is doing now: Reading input.pdf | Percentage: 28 percent | What it is doing now: Read page 1 of 3 | Percentage: 57 percent | What it is doing now: Read page 2 of 3 | Pe
+  UI Automation tree written to C:\tmp\gui\uia-tree-conversion-complete.txt
+
+----- conversion-complete: UI Automation tree -----
+Control Identifiers:
+
+Dialog - 'Conversion finished'    (L76, T95, R696, B335)
+['Dialog', 'Conversion finishedDialog', 'Conversion finished', 'Conversion finished0', 'Conversion finished1']
+child_window(title="Conversion finished", control_type="Window")
+   | 
+   | Static - 'Conversion finished'    (L94, T136, R678, B180)
+   | ['Conversion finishedStatic', 'Conversion finished2', 'Static', 'Static0', 'Static1']
+   | child_window(title="Conversion finished", auto_id="-31921", control_type="Text")
+   | 
+   | Static - 'Converted 1 file. Saved to C:\tmp\gui\output\input.docx.'    (L94, T190, R678, B263)
+   | ['Static2', 'Converted 1 file. Saved to C:\\tmp\\gui\\output\\input.docx.', 'Converted 1 file. Saved to C:\\tmp\\gui\\output\\input.docx.Static']
+   | child_window(title="Converted 1 file. Saved to C:\tmp\gui\output\input.docx.", auto_id="-31920", control_type="Text")
+   | 
+   | Button - 'Open the file'    (L94, T273, R213, B317)
+   | ['Button', 'Open the fileButton', 'Open the file', 'Button0', 'Button1']
+   | child_window(title="Open the file", auto_id="-31919", control_type="Button")
+   | 
+   | Button - 'Open the folder'    (L221, T273, R360, B317)
+   | ['Button2', 'Open the folder', 'Open the folderButton']
+   | child_window(title="Open the folder", auto_id="-31918", control_type="Button")
+   | 
+   | Button - 'Close'    (L368, T273, R443, B317)
+   | ['Button3', 'CloseButton', 'Close', 'CloseButton0', 'CloseButton1', 'Close0', 'Close1']
+   | child_window(title="Close", auto_id="5100", control_type="Button")
+   | 
+   | Thumb - ''    (L671, T310, R688, B327)
+   | ['Thumb', 'Converted 1 file. Saved to C:\\tmp\\gui\\output\\input.docx.Thumb']
+   | 
+   | TitleBar - ''    (L84, T98, R688, B126)
+   | ['TitleBar']
+   |    | 
+   |    | Button - 'Close'    (L655, T96, R689, B126)
+   |    | ['Button4', 'CloseButton2', 'Close2']
+   |    | child_window(title="Close", control_type="Button")
+
+----- end of tree -----
+
+  [pass] a completion dialog says what was made: Conversion finished Converted 1 file. Saved to C:\tmp\gui\output\input.docx. Open the file Open the folder Close Close
+  [pass] the progress window is gone once the work is done:   hwnd=131642    pid=1792   visible=False enabled=True  class=tooltips_class32             title=''
+  hwnd=131680    pid=1792   visible=True  enabled=True  class=#32770                       title='Conversion finished'
+  hwnd=131652    pid=1792   visible=False enabled=True  class=WMPVideoCtrlNotifyWndClass00007FFC972E7C70 title='WMPVideoCtrlNotifyWndClass00007FFC972E7C70'
+  hwnd=197192    pid=1792   visible=True  enabled=False class=wxWindowNR                   title='Spasht'
+  hwnd=197156    pid=1792   visible=False enabled=True  class=wxWindowNR                   title='Convert PDF'
+  hwnd=66238     pid=1792   visible=False enabled=True  class=WorkerW                      title=''
+  hwnd=66130     pid=1792   visible=False enabled=True  class=ComboLBox                    title=''
+  hwnd=262680    pid=1792   visible=False enabled=True  class=wxTimerHiddenWindow          title=''
+  hwnd=262466    pid=1792   visible=False enabled=True  class=WMPMessenger                 title=''
+  hwnd=196998    pid=1792   visible=False enabled=True  class=GDI+ Hook Window Class       title='GDI+ Window (Spasht.exe)'
+  hwnd=721018    pid=1792   visible=False enabled=True  class=wxDisplayHiddenWindow        title=''
+  hwnd=197146    pid=1792   visible=False enabled=False class=MSCTFIME UI                  title='MSCTFIME UI'
+  hwnd=590212    pid=1792   visible=False enabled=False class=IME                          title='Default IME'
+  hwnd=66240     pid=1792   visible=False enabled=False class=IME                          title='Default IME'
+  hwnd=262352    pid=1792   visible=False enabled=False class=IME                          title='Default IME'
+  [pass] a real Word file was written: ['input.docx']
+  [pass] the input window comes back when the dialog is dismissed:   hwnd=131642    pid=1792   visible=False enabled=True  class=tooltips_class32             title=''
+  hwnd=197156    pid=1792   visible=True  enabled=True  class=wxWindowNR                   title='Convert PDF'
+  hwnd=131652    pid=1792   visible=False enabled=True  class=WMPVideoCtrlNotifyWndClass00007FFC972E7C70 title='WMPVideoCtrlNotifyWndClass00007FFC972E7C70'
+  hwnd=197192    pid=1792   visible=True  enabled=True  class=wxWindowNR                   title='Spasht'
+  hwnd=66238     pid=1792   visible=False enabled=True  class=WorkerW                      title=''
+  hwnd=66130     pid=1792   visible=False enabled=True  class=ComboLBox                    title=''
+  hwnd=262680    pid=1792   visible=False enabled=True  class=wxTimerHiddenWindow          title=''
+  hwnd=262466    pid=1792   visible=False enabled=True  class=WMPMessenger                 title=''
+  hwnd=196998    pid=1792   visible=False enabled=True  class=GDI+ Hook Window Class       title='GDI+ Window (Spasht.exe)'
+  hwnd=721018    pid=1792   visible=False enabled=True  class=wxDisplayHiddenWindow        title=''
+  hwnd=197146    pid=1792   visible=False enabled=False class=MSCTFIME UI                  title='MSCTFIME UI'
+  hwnd=590212    pid=1792   visible=False enabled=False class=IME                          title='Default IME'
+  hwnd=66240     pid=1792   visible=False enabled=False class=IME                          title='Default IME'
+  hwnd=262352    pid=1792   visible=False enabled=False class=IME                          title='Default IME'
+  [pass] it comes back empty, ready for the next PDF: panel Converted 1 file. Saved to C:\tmp\gui\output\input.docx. Convert PDF. Choose a PDF, then press Convert. Menu bar: Convert PDF,
+Tools, Help. Open a PDF to convert  (Ctrl+O) Multiple PDF select  (
+  [pass] Escape on an empty input window closes it, with no question:   hwnd=131642    pid=1792   visible=True  enabled=True  class=tooltips_class32             title=''
+  hwnd=131652    pid=1792   visible=False enabled=True  class=WMPVideoCtrlNotifyWndClass00007FFC972E7C70 title='WMPVideoCtrlNotifyWndClass00007FFC972E7C70'
+  hwnd=197192    pid=1792   visible=True  enabled=True  class=wxWindowNR                   title='Spasht'
+  hwnd=66238     pid=1792   visible=False enabled=True  class=WorkerW                      title=''
+  hwnd=262680    pid=1792   visible=False enabled=True  class=wxTimerHiddenWindow          title=''
+  hwnd=262466    pid=1792   visible=False enabled=True  class=WMPMessenger                 title=''
+  hwnd=196998    pid=1792   visible=False enabled=True  class=GDI+ Hook Window Class       title='GDI+ Window (Spasht.exe)'
+  hwnd=721018    pid=1792   visible=False enabled=True  class=wxDisplayHiddenWindow        title=''
+  hwnd=197146    pid=1792   visible=False enabled=False class=MSCTFIME UI                  title='MSCTFIME UI'
+  hwnd=590212    pid=1792   visible=False enabled=False class=IME                          title='Default IME'
+  hwnd=66240     pid=1792   visible=False enabled=False class=IME                          title='Default IME'
+  hwnd=262352    pid=1792   visible=False enabled=False class=IME                          title='Default IME'
+  [pass] the window title says which page is showing: Spasht — Keyboard shortcuts
+  [pass] F1 lists the shortcuts: panel Keyboard shortcuts. Every key the app answers to, one per line. Menu bar:
+Application, Tools, Help. Alt  Open the menu bar. It opens on this page's own menu.
+Left and Right  Move between the thr
+  [pass] the window title says which page is showing: Spasht
+  UI Automation tree written to C:\tmp\gui\uia-tree-settings.txt
+
+----- settings: UI Automation tree -----
+Control Identifiers:
+
+Dialog - 'Spasht — Settings'    (L76, T17, R936, B677)
+['Dialog', 'Spasht — SettingsDialog', 'Spasht — Settings']
+child_window(title="Spasht — Settings", control_type="Window")
+   | 
+   | Static - 'Settings. Choose a category, then Tab to its settings.'    (L94, T58, R918, B74)
+   | ['Settings. Choose a category, then Tab to its settings.Static', 'Static', 'Settings. Choose a category, then Tab to its settings.', 'Static0', 'Static1']
+   | child_window(title="Settings. Choose a category, then Tab to its settings.", auto_id="-31906", control_type="Text")
+   | 
+   | Static - 'Categories'    (L94, T84, R151, B100)
+   | ['CategoriesStatic', 'Categories', 'Static2', 'Categories0', 'Categories1', 'CategoriesStatic0', 'CategoriesStatic1']
+   | child_window(title="Categories", auto_id="-31905", control_type="Text")
+   | 
+   | ListBox - 'Categories'    (L94, T100, R918, B210)
+   | ['ListBox', 'Categories2', 'CategoriesListBox']
+   | child_window(title="Categories", auto_id="-31904", control_type="List")
+   |    | 
+   |    | ListItem - 'OCR settings'    (L96, T102, R916, B117)
+   |    | ['OCR settingsListItem', 'OCR settings', 'ListItem', 'ListItem0', 'ListItem1']
+   |    | child_window(title="OCR settings", control_type="ListItem")
+   |    | 
+   |    | ListItem - 'TTS'    (L96, T117, R916, B132)
+   |    | ['TTS', 'ListItem2', 'TTSListItem']
+   |    | child_window(title="TTS", control_type="ListItem")
+   |    | 
+   |    | ListItem - 'UI-related'    (L96, T132, R916, B147)
+   |    | ['UI-related', 'ListItem3', 'UI-relatedListItem']
+   |    | child_window(title="UI-related", control_type="ListItem")
+   |    | 
+   |    | ListItem - 'Output'    (L96, T147, R916, B162)
+   |    | ['ListItem4', 'Output', 'OutputListItem']
+   |    | child_window(title="Output", control_type="ListItem")
+   | 
+   | Pane - 'panel'    (L94, T220, R918, B590)
+   | ['Pane', 'panelPane', 'panel']
+   | child_window(title="panel", auto_id="-31903", control_type="Pane")
+   |    | 
+   |    | Button - 'OCR model. Indra. The model that reads scanned pages.'    (L94, T220, R918, B243)
+   |    | ['Button', 'OCR model. Indra. The model that reads scanned pages.Button', 'OCR model. Indra. The model that reads scanned pages.', 'Button0', 'Button1']
+   |    | child_window(title="OCR model. Indra. The model that reads scanned pages.", auto_id="-31900", control_type="Button")
+   |    | 
+   |    | Button - 'Render DPI. 200. How finely a scanned page is drawn before it is read. Higher is slower and sharper.'    (L94, T251, R918, B274)
+   |    | ['Button2', 'Render DPI. 200. How finely a scanned page is drawn before it is read. Higher is slower and sharper.', 'Render DPI. 200. How finely a scanned page is drawn before it is read. Higher is slower and sharper.Button']
+   |    | child_window(title="Render DPI. 200. How finely a scanned page is drawn before it is read. Higher is slower and sharper.", auto_id="-31899", control_type="Button")
+   |    | 
+   |    | Button - 'Reading mode. Auto. Whether the text layer is trusted or the page is read by OCR. Auto decides page by page.'    (L94, T282, R918, B305)
+   |    | ['Button3', 'Reading mode. Auto. Whether the text layer is trusted or the page is read by OCR. Auto decides page by page.Button', 'Reading mode. Auto. Whether the text layer is trusted or the page is read by OCR. Auto decides page by page.']
+   |    | child_window(title="Reading mode. Auto. Whether the text layer is trusted or the page is read by OCR. Auto decides page by page.", auto_id="-31898", control_type="Button")
+   |    | 
+   |    | Button - 'CPU threads. 1. How many processor threads a conversion may use. More is faster on a strong machine, slower on a weak one.'    (L94, T313, R918, B336)
+   |    | ['Button4', 'CPU threads. 1. How many processor threads a conversion may use. More is faster on a strong machine, slower on a weak one.Button', 'CPU threads. 1. How many processor threads a conversion may use. More is faster on a strong machine, slower on a weak one.']
+   |    | child_window(title="CPU threads. 1. How many processor threads a conversion may use. More is faster on a strong machine, slower on a weak one.", auto_id="-31897", control_type="Button")
+   | 
+   | Button - 'Reset to defaults'    (L94, T610, R202, B633)
+   | ['Button5', 'Reset to defaultsButton', 'Reset to defaults']
+   | child_window(title="Reset to defaults", auto_id="-31902", control_type="Button")
+   | 
+   | Button - 'OK'    (L210, T610, R285, B633)
+   | ['Button6', 'OK', 'OKButton']
+   | child_window(title="OK", auto_id="5100", control_type="Button")
+   | 
+   | Button - 'Cancel'    (L293, T610, R368, B633)
+   | ['Button7', 'Cancel', 'CancelButton']
+   | child_window(title="Cancel", auto_id="5101", control_type="Button")
+   | 
+   | Button - 'Apply'    (L376, T610, R451, B633)
+   | ['Button8', 'Apply', 'ApplyButton']
+   | child_window(title="Apply", auto_id="5102", control_type="Button")
+   | 
+   | Static - ''    (L94, T643, R918, B659)
+   | ['CategoriesStatic2', 'Static3']
+   | child_window(auto_id="-31901", control_type="Text")
+   | 
+   | Thumb - ''    (L911, T652, R928, B669)
+   | ['Thumb', 'Settings. Choose a category, then Tab to its settings.Thumb']
+   | 
+   | TitleBar - ''    (L84, T20, R928, B48)
+   | ['TitleBar']
+   |    | 
+   |    | Button - 'Close'    (L895, T18, R929, B48)
+   |    | ['Button9', 'CloseButton', 'Close']
+   |    | child_window(title="Close", control_type="Button")
+
+----- end of tree -----
+
+  categories: ['OCR settings', 'TTS', 'UI-related', 'Output']
+  [pass] Settings lists the four categories in order: ['OCR settings', 'TTS', 'UI-related', 'Output']
+  [pass] the first category's settings are showing: Settings. Choose a category, then Tab to its settings. Categories Categories OCR settings TTS UI-related Output panel OCR model. Indra. The model that reads scanned pages. Render DPI. 200. How finely 
+  [pass] Down changes the category without Enter: Settings. Choose a category, then Tab to its settings. Categories Categories OCR settings TTS UI-related Output panel Speech speed. 1.00. How fast the voice reads. 1.0 is the model's normal speed. Gen
+  [pass] a setting says its name, its value and what it does: Settings. Choose a category, then Tab to its settings. Categories Categories OCR settings TTS UI-related Output panel Speech speed. 1.00. How fast the voice reads. 1.0 is the model's normal speed. Generation steps. 8. How much work the model does per second of audio. More is slower and slightly bett
+  [pass] Escape closes Settings and leaves the app usable: closed
+  model rows: ['Indra OCR. Installed. 178 megabytes.', 'Supertonic 3. Not installed. 398 megabytes.', 'More models and features coming soon']
+  [pass] the OCR row says it is installed: ['Indra OCR. Installed. 178 megabytes.', 'Supertonic 3. Not installed. 398 megabytes.', 'More models and features coming soon']
+  [pass] the speech row says it is not installed: ['Indra OCR. Installed. 178 megabytes.', 'Supertonic 3. Not installed. 398 megabytes.', 'More models and features coming soon']
+  [pass] each row carries its size in megabytes: ['Indra OCR. Installed. 178 megabytes.', 'Supertonic 3. Not installed. 398 megabytes.', 'More models and features coming soon']
+  [pass] the row offers an About button: About
+  UI Automation tree written to C:\tmp\gui\uia-tree-about-indra.txt
+
+----- about-indra: UI Automation tree -----
+Control Identifiers:
+
+Dialog - 'About Indra OCR'    (L76, T95, R736, B575)
+['Dialog', 'About Indra OCR', 'About Indra OCRDialog', 'About Indra OCR0', 'About Indra OCR1']
+child_window(title="About Indra OCR", control_type="Window")
+   | 
+   | Static - 'About Indra OCR'    (L94, T136, R718, B180)
+   | ['About Indra OCR2', 'About Indra OCRStatic', 'Static']
+   | child_window(title="About Indra OCR", auto_id="-31883", control_type="Text")
+   | 
+   | Document - 'What it is. Reads the pages of a PDF: the layout, the text and the tables.\r\rSpace it takes. 178 megabytes\r\rLanguages and jobs. Not listed\r\rLicence. Code Apache-2.0. The model weights are on Hugging Face under a modified OpenRAIL-M licence, free for personal use and for companies under 5 million dollars.'    (L94, T190, R718, B524)
+   | ['Document', 'What it is. Reads the pages of a PDF: the layout, the text and the tables.\r\rSpace it takes. 178 megabytes\r\rLanguages and jobs. Not listed\r\rLicence. Code Apache-2.0. The model weights are on Hugging Face under a modified OpenRAIL-M licence, free for personal use and for companies under 5 million dollars.', 'What it is. Reads the pages of a PDF: the layout, the text and the tables.\r\rSpace it takes. 178 megabytes\r\rLanguages and jobs. Not listed\r\rLicence. Code Apache-2.0. The model weights are on Hugging Face under a modified OpenRAIL-M licence, free for personal use and for companies under 5 million dollars.Document']
+   | child_window(title="What it is. Reads the pages of a PDF: the layout, the text and the tables.\r\rSpace it takes. 178 megabytes\r\rLanguages and jobs. Not listed\r\rLicence. Code Apache-2.0. The model weights are on Hugging Face under a modified OpenRAIL-M licence, free for personal use and for companies under 5 million dollars.", auto_id="-31882", control_type="Document")
+   |    | 
+   |    | ScrollBar - 'Vertical'    (L699, T192, R716, B522)
+   |    | ['ScrollBar', 'Vertical', 'VerticalScrollBar']
+   |    | child_window(title="Vertical", auto_id="NonClientVerticalScrollBar", control_type="ScrollBar")
+   |    |    | 
+   |    |    | Button - 'Line up'    (L699, T192, R716, B209)
+   |    |    | ['Button', 'Line up', 'Line upButton', 'Button0', 'Button1']
+   |    |    | child_window(title="Line up", auto_id="UpButton", control_type="Button")
+   |    |    | 
+   |    |    | Button - 'Line down'    (L699, T505, R716, B522)
+   |    |    | ['Button2', 'Line down', 'Line downButton']
+   |    |    | child_window(title="Line down", auto_id="DownButton", control_type="Button")
+   | 
+   | Button - 'Close'    (L643, T534, R718, B557)
+   | ['Button3', 'CloseButton', 'Close', 'CloseButton0', 'CloseButton1', 'Close0', 'Close1']
+   | child_window(title="Close", auto_id="5100", control_type="Button")
+   | 
+   | Thumb - ''    (L711, T550, R728, B567)
+   | ['Thumb', 'About Indra OCRThumb']
+   | 
+   | TitleBar - ''    (L84, T98, R728, B126)
+   | ['TitleBar']
+   |    | 
+   |    | Button - 'Close'    (L695, T96, R729, B126)
+   |    | ['Button4', 'CloseButton2', 'Close2']
+   |    | child_window(title="Close", control_type="Button")
+
+----- end of tree -----
+
+  [pass] About says 'What it is': About Indra OCR What it is. Reads the pages of a PDF: the layout, the text and the tables.
+
+Space it takes. 178 megabytes
+
+Languages and jobs. Not listed
+
+Licence. Code Apache-2.0. The model weights a
+  [pass] About says 'Space it takes': About Indra OCR What it is. Reads the pages of a PDF: the layout, the text and the tables.
+
+Space it takes. 178 megabytes
+
+Languages and jobs. Not listed
+
+Licence. Code Apache-2.0. The model weights a
+  [pass] About says 'Languages and jobs': About Indra OCR What it is. Reads the pages of a PDF: the layout, the text and the tables.
+
+Space it takes. 178 megabytes
+
+Languages and jobs. Not listed
+
+Licence. Code Apache-2.0. The model weights a
+  [pass] About says 'Licence': About Indra OCR What it is. Reads the pages of a PDF: the layout, the text and the tables.
+
+Space it takes. 178 megabytes
+
+Languages and jobs. Not listed
+
+Licence. Code Apache-2.0. The model weights a
+  [pass] Escape closes About: closed
+  [pass] an installed row offers Delete Model: ['Delete Model', 'About', 'Minimize', 'Maximize', 'Close']
+  [pass] the row that is installed offers Delete Model: ['Delete Model', 'About', 'Minimize', 'Maximize', 'Close']
+  [pass] the menu opens the page: Spasht — What's New
+  [pass] the window title says which page is showing: Spasht — What's New
+  [pass] the page shows the notes that came with this build: panel What's new. The notes for the version you are running. Menu bar:
+Application, Tools, Help. There are no notes for this version in this copy of the app. The file the app reads is D:\a\spasht\spas
+  [pass] the notes are readable without a network: 320 characters
+  UI Automation tree written to C:\tmp\gui\uia-tree-whats-new.txt
+
+----- whats-new: UI Automation tree -----
+Control Identifiers:
+
+Dialog - 'Spasht — What's New'    (L0, T0, R1040, B788)
+['Dialog', "Spasht — What's New", "Spasht — What's NewDialog"]
+child_window(title="Spasht — What's New", control_type="Window")
+   | 
+   | Pane - ''    (L8, T51, R1032, B748)
+   | ['Pane', "What's new. The notes for the version you are running. Menu bar:\nApplication, Tools, Help.Pane", 'Pane0', 'Pane1']
+   | child_window(auto_id="-31975", control_type="Pane")
+   |    | 
+   |    | Pane - 'panel'    (L8, T51, R1032, B748)
+   |    | ['Pane2', 'panelPane', 'panel']
+   |    | child_window(title="panel", auto_id="-31959", control_type="Pane")
+   |    |    | 
+   |    |    | Static - ''    (L20, T702, R1020, B736)
+   |    |    | ["What's new. The notes for the version you are running. Menu bar:\nApplication, Tools, Help.Static", 'Static', "What's new. The notes for the version you are running. Menu bar:\nApplication, Tools, Help.Static0", "What's new. The notes for the version you are running. Menu bar:\nApplication, Tools, Help.Static1", 'Static0', 'Static1']
+   |    |    | child_window(auto_id="-31958", control_type="Text")
+   |    |    | 
+   |    |    | Static - 'What's new. The notes for the version you are running. Menu bar:\nApplication, Tools, Help.'    (L20, T63, R1020, B110)
+   |    |    | ["What's new. The notes for the version you are running. Menu bar:\nApplication, Tools, Help.", "What's new. The notes for the version you are running. Menu bar:\nApplication, Tools, Help.Static2", 'Static2']
+   |    |    | child_window(title="What's new. The notes for the version you are running. Menu bar:\nApplication, Tools, Help.", auto_id="-31957", control_type="Text")
+   |    |    | 
+   |    |    | Document - 'There are no notes for this version in this copy of the app. The file the app reads is D:\a\spasht\spasht\dist\whatsnew.md.'    (L20, T122, R1020, B690)
+   |    |    | ['Document', 'There are no notes for this version in this copy of the app. The file the app reads is D:\\a\\spasht\\spasht\\dist\\whatsnew.md.', 'There are no notes for this version in this copy of the app. The file the app reads is D:\\a\\spasht\\spasht\\dist\\whatsnew.md.Document']
+   |    |    | child_window(title="There are no notes for this version in this copy of the app. The file the app reads is D:\a\spasht\spasht\dist\whatsnew.md.", auto_id="-31956", control_type="Document")
+   |    |    |    | 
+   |    |    |    | ScrollBar - 'Vertical'    (L1001, T124, R1018, B688)
+   |    |    |    | ['ScrollBar', 'Vertical', 'VerticalScrollBar']
+   |    |    |    | child_window(title="Vertical", auto_id="NonClientVerticalScrollBar", control_type="ScrollBar")
+   |    |    |    |    | 
+   |    |    |    |    | Button - 'Line up'    (L1001, T124, R1018, B141)
+   |    |    |    |    | ['Button', 'Line up', 'Line upButton', 'Button0', 'Button1']
+   |    |    |    |    | child_window(title="Line up", auto_id="UpButton", control_type="Button")
+   |    |    |    |    | 
+   |    |    |    |    | Button - 'Line down'    (L1001, T671, R1018, B688)
+   |    |    |    |    | ['Button2', 'Line down', 'Line downButton']
+   |    |    |    |    | child_window(title="Line down", auto_id="DownButton", control_type="Button")
+   | 
+   | Static - ''    (L16, T756, R1024, B772)
+   | ["What's new. The notes for the version you are running. Menu bar:\nApplication, Tools, Help.Static3", 'Static3']
+   | child_window(auto_id="-31974", control_type="Text")
+   | 
+   | TitleBar - ''    (L24, T3, R1032, B31)
+   | ['TitleBar']
+   |    | 
+   |    | Menu - 'System'    (L8, T8, R30, B30)
+   |    | ['System', 'SystemMenu', 'Menu', 'System0', 'System1', 'Menu0', 'Menu1']
+   |    | child_window(title="System", auto_id="MenuBar", control_type="MenuBar")
+   |    |    | 
+   |    |    | MenuItem - 'System'    (L8, T8, R30, B30)
+   |    |    | ['MenuItem', 'System2', 'SystemMenuItem', 'MenuItem0', 'MenuItem1']
+   |    |    | child_window(title="System", control_type="MenuItem")
+   |    | 
+   |    | Button - 'Minimize'    (L893, T1, R940, B31)
+   |    | ['Button3', 'Minimize', 'MinimizeButton']
+   |    | child_window(title="Minimize", control_type="Button")
+   |    | 
+   |    | Button - 'Maximize'    (L940, T1, R986, B31)
+   |    | ['Button4', 'MaximizeButton', 'Maximize']
+   |    | child_window(title="Maximize", control_type="Button")
+   |    | 
+   |    | Button - 'Close'    (L986, T1, R1033, B31)
+   |    | ['Button5', 'CloseButton', 'Close']
+   |    | child_window(title="Close", control_type="Button")
+   | 
+   | Menu - 'Application'    (L8, T31, R1032, B50)
+   | ['ApplicationMenu', 'Menu2', 'Application', 'Application0', 'Application1']
+   | child_window(title="Application", auto_id="MenuBar", control_type="MenuBar")
+   |    | 
+   |    | MenuItem - 'Application'    (L8, T31, R83, B50)
+   |    | ['MenuItem2', 'ApplicationMenuItem', 'Application2']
+   |    | child_window(title="Application", control_type="MenuItem")
+   |    | 
+   |    | MenuItem - 'Tools'    (L83, T31, R125, B50)
+   |    | ['ToolsMenuItem', 'MenuItem3', 'Tools']
+   |    | child_window(title="Tools", control_type="MenuItem")
+   |    | 
+   |    | MenuItem - 'Help'    (L125, T31, R164, B50)
+   |    | ['HelpMenuItem', 'MenuItem4', 'Help']
+   |    | child_window(title="Help", control_type="MenuItem")
+
+----- end of tree -----
+
+  [pass] the window title says which page is showing: Spasht
+  [pass] checking for updates always says one of its three answers: panel You have the latest version, 1.1.0. Spasht home. Menu bar: Application, Tools, Help. Press Alt for the menu
+bar. Press F1 for all shortcuts. Convert PDF  (Alt+1) Convert your text into natural voice  (Alt+2) Download Models  (Alt+3) P
+  [pass] the update check answered: latest version
+  [pass] nothing was downloaded without a yes: none
+  UI Automation tree written to C:\tmp\gui\uia-tree-tts-window.txt
+
+----- tts-window: UI Automation tree -----
+Control Identifiers:
+
+Dialog - 'Text to voice'    (L90, T0, R950, B720)
+['Dialog', 'Text to voice', 'Text to voiceDialog']
+child_window(title="Text to voice", control_type="Window")
+   | 
+   | Pane - 'panel'    (L98, T31, R942, B712)
+   | ['Pane', 'panelPane', 'panel']
+   | child_window(title="panel", auto_id="-31870", control_type="Pane")
+   |    | 
+   |    | Static - ''    (L110, T666, R930, B700)
+   |    | ['LanguageStatic', 'Static', 'Static0', 'Static1', 'LanguageStatic0', 'LanguageStatic1']
+   |    | child_window(auto_id="-31869", control_type="Text")
+   |    | 
+   |    | Static - 'Text to voice. Type or paste text, then press Generate. Speech is generated\non this device. Your text and audio are not sent anywhere. Menu bar: Text\nto voice, Tools, Help.'    (L110, T43, R930, B113)
+   |    | ['Text to voice. Type or paste text, then press Generate. Speech is generated\non this device. Your text and audio are not sent anywhere. Menu bar: Text\nto voice, Tools, Help.Static', 'Static2', 'Text to voice. Type or paste text, then press Generate. Speech is generated\non this device. Your text and audio are not sent anywhere. Menu bar: Text\nto voice, Tools, Help.']
+   |    | child_window(title="Text to voice. Type or paste text, then press Generate. Speech is generated\non this device. Your text and audio are not sent anywhere. Menu bar: Text\nto voice, Tools, Help.", auto_id="-31868", control_type="Text")
+   |    | 
+   |    | Static - 'Text to speak'    (L110, T125, R180, B141)
+   |    | ['Text to speak', 'Text to speakStatic', 'Static3']
+   |    | child_window(title="Text to speak", auto_id="-31867", control_type="Text")
+   |    | 
+   |    | Document - ''    (L110, T141, R930, B428)
+   |    | ['Text to speakDocument', 'Document']
+   |    | child_window(auto_id="-31866", control_type="Document")
+   |    |    | 
+   |    |    | ScrollBar - 'Vertical'    (L911, T143, R928, B426)
+   |    |    | ['ScrollBar', 'Vertical', 'VerticalScrollBar']
+   |    |    | child_window(title="Vertical", auto_id="NonClientVerticalScrollBar", control_type="ScrollBar")
+   |    |    |    | 
+   |    |    |    | Button - 'Line up'    (L911, T143, R928, B160)
+   |    |    |    | ['Button', 'Line up', 'Line upButton', 'Button0', 'Button1']
+   |    |    |    | child_window(title="Line up", auto_id="UpButton", control_type="Button")
+   |    |    |    | 
+   |    |    |    | Button - 'Line down'    (L911, T409, R928, B426)
+   |    |    |    | ['Button2', 'Line down', 'Line downButton']
+   |    |    |    | child_window(title="Line down", auto_id="DownButton", control_type="Button")
+   |    | 
+   |    | ComboBox - ''    (L110, T456, R930, B479)
+   |    | ['ComboBox', 'ComboBoxClose', 'VoiceComboBox', 'ComboBox0', 'ComboBox1', 'VoiceComboBox0', 'VoiceComboBox1']
+   |    | child_window(auto_id="-31865", control_type="ComboBox")
+   |    |    | 
+   |    |    | Static - ''    (L3, T3, R800, B20)
+   |    |    | ['Static4']
+   |    |    | 
+   |    |    | Button - 'Open'    (L914, T457, R929, B478)
+   |    |    | ['Button3', 'Open', 'OpenButton', 'Open0', 'Open1', 'OpenButton0', 'OpenButton1']
+   |    |    | child_window(title="Open", auto_id="DropDown", control_type="Button")
+   |    | 
+   |    | Static - 'Voice'    (L110, T440, R140, B456)
+   |    | ['VoiceStatic', 'Voice', 'Static5', 'Voice0', 'Voice1', 'VoiceStatic0', 'VoiceStatic1']
+   |    | child_window(title="Voice", auto_id="-31864", control_type="Text")
+   |    | 
+   |    | ComboBox - 'Voice'    (L110, T507, R930, B530)
+   |    | ['ComboBox2', 'VoiceComboBox2', 'Voice2']
+   |    | child_window(title="Voice", auto_id="-31863", control_type="ComboBox")
+   |    |    | 
+   |    |    | Static - 'Voice'    (L3, T3, R800, B20)
+   |    |    | ['VoiceStatic2', 'Voice3', 'Static6']
+   |    |    | child_window(title="Voice", control_type="Text")
+   |    |    | 
+   |    |    | Button - 'Open'    (L914, T508, R929, B529)
+   |    |    | ['Button4', 'Open2', 'OpenButton2']
+   |    |    | child_window(title="Open", auto_id="DropDown", control_type="Button")
+   |    | 
+   |    | Static - 'Language'    (L110, T491, R163, B507)
+   |    | ['LanguageStatic2', 'Static7', 'Language']
+   |    | child_window(title="Language", auto_id="-31862", control_type="Text")
+   |    | 
+   |    | Button - 'Generate  (Ctrl+Enter)'    (L110, T542, R930, B586)
+   |    | ['Button5', 'Generate  (Ctrl+Enter)', 'Generate  (Ctrl+Enter)Button']
+   |    | child_window(title="Generate  (Ctrl+Enter)", auto_id="-31861", control_type="Button")
+   |    | 
+   |    | Button - 'Play  (Ctrl+P)'    (L110, T598, R930, B642)
+   |    | ['Button6', 'Play  (Ctrl+P)Button', 'Play  (Ctrl+P)']
+   |    | child_window(title="Play  (Ctrl+P)", auto_id="-31860", control_type="Button")
+   | 
+   | TitleBar - ''    (L114, T3, R942, B31)
+   | ['TitleBar']
+   |    | 
+   |    | Menu - 'System'    (L98, T8, R120, B30)
+   |    | ['System', 'SystemMenu', 'Menu', 'System0', 'System1']
+   |    | child_window(title="System", auto_id="MenuBar", control_type="MenuBar")
+   |    |    | 
+   |    |    | MenuItem - 'System'    (L98, T8, R120, B30)
+   |    |    | ['MenuItem', 'System2', 'SystemMenuItem']
+   |    |    | child_window(title="System", control_type="MenuItem")
+   |    | 
+   |    | Button - 'Minimize'    (L803, T1, R850, B31)
+   |    | ['Button7', 'Minimize', 'MinimizeButton']
+   |    | child_window(title="Minimize", control_type="Button")
+   |    | 
+   |    | Button - 'Maximize'    (L850, T1, R896, B31)
+   |    | ['Button8', 'MaximizeButton', 'Maximize']
+   |    | child_window(title="Maximize", control_type="Button")
+   |    | 
+   |    | Button - 'Close'    (L896, T1, R943, B31)
+   |    | ['Button9', 'CloseButton', 'Close']
+   |    | child_window(title="Close", control_type="Button")
+
+----- end of tree -----
+
+  [pass] Text to voice opens as a window of its own: Text to voice
+  buttons found: ['Line up', 'Line down', 'Open', 'Open', 'Generate  (Ctrl+Enter)', 'Play  (Ctrl+P)', 'Minimize', 'Maximize', 'Close']
+  [pass] the page exposes real buttons: 9 buttons
+  [pass] the 'Generate' button says its own shortcut: Generate  (Ctrl+Enter)
+  [pass] 'Generate' is enabled and visible (this desktop will not say whether it takes the keyboard): enabled=True visible=True; keyboard question failed: {'best_match': 'element', 'top_level_only': False, 'parent': <uia_element_info.UIAElementInfo - 'Generate  (Ctrl+Enter)', Button, 197204>, 'backend': 'uia'}
+  [pass] Play is there but does nothing until there is audio: enabled=False
+  [pass] Generate with an empty box asks for text: Enter text to generate audio.
+  [pass] a missing speech model is said in the window, not in a popup: Model not found. Download Supertonic 3 to generate audio.
+  [pass] nothing was opened on top of the window:   hwnd=852516    pid=1792   visible=True  enabled=True  class=wxWindowNR                   title='Text to voice'
+  [pass] the typed text is still there: This is a test of the text to voice page.
+  UI Automation tree written to C:\tmp\gui\uia-tree-discard-question.txt
+
+----- discard-question: UI Automation tree -----
+Control Identifiers:
+
+Dialog - 'Discard this?'    (L270, T266, R754, B391)
+['Dialog', 'Discard this?', 'Discard this?Dialog']
+child_window(title="Discard this?", control_type="Window")
+   | 
+   | Static - 'Do you really want to discard this? What you have typed or chosen here will be lost.'    (L288, T312, R736, B327)
+   | ['Do you really want to discard this? What you have typed or chosen here will be lost.', 'Do you really want to discard this? What you have typed or chosen here will be lost.Static', 'Static']
+   | child_window(title="Do you really want to discard this? What you have typed or chosen here will be lost.", auto_id="ContentText", control_type="Text")
+   | 
+   | Button - 'Discard'    (L580, T351, R655, B374)
+   | ['Button', 'DiscardButton', 'Discard', 'Button0', 'Button1']
+   | child_window(title="Discard", auto_id="CommandButton_6", control_type="Button")
+   | 
+   | Button - 'Keep it'    (L661, T351, R736, B374)
+   | ['Button2', 'Keep it', 'Keep itButton']
+   | child_window(title="Keep it", auto_id="CommandButton_7", control_type="Button")
+   | 
+   | TitleBar - ''    (L278, T269, R746, B297)
+   | ['TitleBar']
+
+----- end of tree -----
+
+  [pass] Escape asks before it discards a typed text: Do you really want to discard this? What you have typed or chosen here will be lost. Discard Keep it
+  [pass] the question offers a way to keep the work: missing
+  [pass] Keep it leaves the window and the text alone: panel Model not found. Download Supertonic 3 to generate audio. Text to voice. Type or paste text, then press Generate. Speech is generated
+on this device. Your text and audio are not sent anywhere. M
+  [pass] the question offers a way to throw it away: missing
+  [pass] Discard closes the input window:   hwnd=131642    pid=1792   visible=False enabled=True  class=tooltips_class32             title=''
+  hwnd=131652    pid=1792   visible=False enabled=True  class=WMPVideoCtrlNotifyWndClass00007FFC972E7C70 title='WMPVideoCtrlNotifyWndClass00007FFC972E7C70'
+  hwnd=197192    pid=1792   visible=True  enabled=True  class=wxWindowNR                   title='Spasht'
+  hwnd=66238     pid=1792   visible=False enabled=True  class=WorkerW                      title=''
+  hwnd=262680    pid=1792   visible=False enabled=True  class=wxTimerHiddenWindow          title=''
+  hwnd=262466    pid=1792   visible=False enabled=True  class=WMPMessenger                 title=''
+  hwnd=196998    pid=1792   visible=False enabled=True  class=GDI+ Hook Window Class       title='GDI+ Window (Spasht.exe)'
+  hwnd=721018    pid=1792   visible=False enabled=True  class=wxDisplayHiddenWindow        title=''
+  hwnd=197146    pid=1792   visible=False enabled=False class=MSCTFIME UI                  title='MSCTFIME UI'
+  hwnd=590212    pid=1792   visible=False enabled=False class=IME                          title='Default IME'
+  hwnd=66240     pid=1792   visible=False enabled=False class=IME                          title='Default IME'
+  hwnd=262352    pid=1792   visible=False enabled=False class=IME                          title='Default IME'
+  window closed: the process ended by itself 0.3 seconds after its window was closed (exit code 0)
+
+95 checks passed, 0 failed, 96.2 seconds. Evidence in C:\tmp\gui
+exit code: 0

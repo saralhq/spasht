@@ -1,0 +1,35 @@
+Control Identifiers:
+
+Dialog - 'Conversion finished'    (L76, T95, R696, B335)
+['Dialog', 'Conversion finishedDialog', 'Conversion finished', 'Conversion finished0', 'Conversion finished1']
+child_window(title="Conversion finished", control_type="Window")
+   | 
+   | Static - 'Conversion finished'    (L94, T136, R678, B180)
+   | ['Conversion finishedStatic', 'Conversion finished2', 'Static', 'Static0', 'Static1']
+   | child_window(title="Conversion finished", auto_id="-31921", control_type="Text")
+   | 
+   | Static - 'Converted 1 file. Saved to C:\tmp\gui\output\input.docx.'    (L94, T190, R678, B263)
+   | ['Static2', 'Converted 1 file. Saved to C:\\tmp\\gui\\output\\input.docx.', 'Converted 1 file. Saved to C:\\tmp\\gui\\output\\input.docx.Static']
+   | child_window(title="Converted 1 file. Saved to C:\tmp\gui\output\input.docx.", auto_id="-31920", control_type="Text")
+   | 
+   | Button - 'Open the file'    (L94, T273, R213, B317)
+   | ['Button', 'Open the fileButton', 'Open the file', 'Button0', 'Button1']
+   | child_window(title="Open the file", auto_id="-31919", control_type="Button")
+   | 
+   | Button - 'Open the folder'    (L221, T273, R360, B317)
+   | ['Button2', 'Open the folder', 'Open the folderButton']
+   | child_window(title="Open the folder", auto_id="-31918", control_type="Button")
+   | 
+   | Button - 'Close'    (L368, T273, R443, B317)
+   | ['Button3', 'CloseButton', 'Close', 'CloseButton0', 'CloseButton1', 'Close0', 'Close1']
+   | child_window(title="Close", auto_id="5100", control_type="Button")
+   | 
+   | Thumb - ''    (L671, T310, R688, B327)
+   | ['Thumb', 'Converted 1 file. Saved to C:\\tmp\\gui\\output\\input.docx.Thumb']
+   | 
+   | TitleBar - ''    (L84, T98, R688, B126)
+   | ['TitleBar']
+   |    | 
+   |    | Button - 'Close'    (L655, T96, R689, B126)
+   |    | ['Button4', 'CloseButton2', 'Close2']
+   |    | child_window(title="Close", control_type="Button")

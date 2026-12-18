@@ -1,0 +1,80 @@
+Control Identifiers:
+
+Dialog - 'Spasht — What's New'    (L0, T0, R1040, B788)
+['Dialog', "Spasht — What's New", "Spasht — What's NewDialog"]
+child_window(title="Spasht — What's New", control_type="Window")
+   | 
+   | Pane - ''    (L8, T51, R1032, B748)
+   | ['Pane', "What's new. The notes for the version you are running. Menu bar:\nApplication, Tools, Help.Pane", 'Pane0', 'Pane1']
+   | child_window(auto_id="-31975", control_type="Pane")
+   |    | 
+   |    | Pane - 'panel'    (L8, T51, R1032, B748)
+   |    | ['Pane2', 'panelPane', 'panel']
+   |    | child_window(title="panel", auto_id="-31959", control_type="Pane")
+   |    |    | 
+   |    |    | Static - ''    (L20, T702, R1020, B736)
+   |    |    | ["What's new. The notes for the version you are running. Menu bar:\nApplication, Tools, Help.Static", 'Static', "What's new. The notes for the version you are running. Menu bar:\nApplication, Tools, Help.Static0", "What's new. The notes for the version you are running. Menu bar:\nApplication, Tools, Help.Static1", 'Static0', 'Static1']
+   |    |    | child_window(auto_id="-31958", control_type="Text")
+   |    |    | 
+   |    |    | Static - 'What's new. The notes for the version you are running. Menu bar:\nApplication, Tools, Help.'    (L20, T63, R1020, B110)
+   |    |    | ["What's new. The notes for the version you are running. Menu bar:\nApplication, Tools, Help.", "What's new. The notes for the version you are running. Menu bar:\nApplication, Tools, Help.Static2", 'Static2']
+   |    |    | child_window(title="What's new. The notes for the version you are running. Menu bar:\nApplication, Tools, Help.", auto_id="-31957", control_type="Text")
+   |    |    | 
+   |    |    | Document - 'There are no notes for this version in this copy of the app. The file the app reads is D:\a\spasht\spasht\dist\whatsnew.md.'    (L20, T122, R1020, B690)
+   |    |    | ['Document', 'There are no notes for this version in this copy of the app. The file the app reads is D:\\a\\spasht\\spasht\\dist\\whatsnew.md.', 'There are no notes for this version in this copy of the app. The file the app reads is D:\\a\\spasht\\spasht\\dist\\whatsnew.md.Document']
+   |    |    | child_window(title="There are no notes for this version in this copy of the app. The file the app reads is D:\a\spasht\spasht\dist\whatsnew.md.", auto_id="-31956", control_type="Document")
+   |    |    |    | 
+   |    |    |    | ScrollBar - 'Vertical'    (L1001, T124, R1018, B688)
+   |    |    |    | ['ScrollBar', 'Vertical', 'VerticalScrollBar']
+   |    |    |    | child_window(title="Vertical", auto_id="NonClientVerticalScrollBar", control_type="ScrollBar")
+   |    |    |    |    | 
+   |    |    |    |    | Button - 'Line up'    (L1001, T124, R1018, B141)
+   |    |    |    |    | ['Button', 'Line up', 'Line upButton', 'Button0', 'Button1']
+   |    |    |    |    | child_window(title="Line up", auto_id="UpButton", control_type="Button")
+   |    |    |    |    | 
+   |    |    |    |    | Button - 'Line down'    (L1001, T671, R1018, B688)
+   |    |    |    |    | ['Button2', 'Line down', 'Line downButton']
+   |    |    |    |    | child_window(title="Line down", auto_id="DownButton", control_type="Button")
+   | 
+   | Static - ''    (L16, T756, R1024, B772)
+   | ["What's new. The notes for the version you are running. Menu bar:\nApplication, Tools, Help.Static3", 'Static3']
+   | child_window(auto_id="-31974", control_type="Text")
+   | 
+   | TitleBar - ''    (L24, T3, R1032, B31)
+   | ['TitleBar']
+   |    | 
+   |    | Menu - 'System'    (L8, T8, R30, B30)
+   |    | ['System', 'SystemMenu', 'Menu', 'System0', 'System1', 'Menu0', 'Menu1']
+   |    | child_window(title="System", auto_id="MenuBar", control_type="MenuBar")
+   |    |    | 
+   |    |    | MenuItem - 'System'    (L8, T8, R30, B30)
+   |    |    | ['MenuItem', 'System2', 'SystemMenuItem', 'MenuItem0', 'MenuItem1']
+   |    |    | child_window(title="System", control_type="MenuItem")
+   |    | 
+   |    | Button - 'Minimize'    (L893, T1, R940, B31)
+   |    | ['Button3', 'Minimize', 'MinimizeButton']
+   |    | child_window(title="Minimize", control_type="Button")
+   |    | 
+   |    | Button - 'Maximize'    (L940, T1, R986, B31)
+   |    | ['Button4', 'MaximizeButton', 'Maximize']
+   |    | child_window(title="Maximize", control_type="Button")
+   |    | 
+   |    | Button - 'Close'    (L986, T1, R1033, B31)
+   |    | ['Button5', 'CloseButton', 'Close']
+   |    | child_window(title="Close", control_type="Button")
+   | 
+   | Menu - 'Application'    (L8, T31, R1032, B50)
+   | ['ApplicationMenu', 'Menu2', 'Application', 'Application0', 'Application1']
+   | child_window(title="Application", auto_id="MenuBar", control_type="MenuBar")
+   |    | 
+   |    | MenuItem - 'Application'    (L8, T31, R83, B50)
+   |    | ['MenuItem2', 'ApplicationMenuItem', 'Application2']
+   |    | child_window(title="Application", control_type="MenuItem")
+   |    | 
+   |    | MenuItem - 'Tools'    (L83, T31, R125, B50)
+   |    | ['ToolsMenuItem', 'MenuItem3', 'Tools']
+   |    | child_window(title="Tools", control_type="MenuItem")
+   |    | 
+   |    | MenuItem - 'Help'    (L125, T31, R164, B50)
+   |    | ['HelpMenuItem', 'MenuItem4', 'Help']
+   |    | child_window(title="Help", control_type="MenuItem")

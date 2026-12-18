@@ -1,0 +1,83 @@
+Control Identifiers:
+
+Dialog - 'Spasht — Settings'    (L76, T17, R936, B677)
+['Dialog', 'Spasht — SettingsDialog', 'Spasht — Settings']
+child_window(title="Spasht — Settings", control_type="Window")
+   | 
+   | Static - 'Settings. Choose a category, then Tab to its settings.'    (L94, T58, R918, B74)
+   | ['Settings. Choose a category, then Tab to its settings.Static', 'Static', 'Settings. Choose a category, then Tab to its settings.', 'Static0', 'Static1']
+   | child_window(title="Settings. Choose a category, then Tab to its settings.", auto_id="-31906", control_type="Text")
+   | 
+   | Static - 'Categories'    (L94, T84, R151, B100)
+   | ['CategoriesStatic', 'Categories', 'Static2', 'Categories0', 'Categories1', 'CategoriesStatic0', 'CategoriesStatic1']
+   | child_window(title="Categories", auto_id="-31905", control_type="Text")
+   | 
+   | ListBox - 'Categories'    (L94, T100, R918, B210)
+   | ['ListBox', 'Categories2', 'CategoriesListBox']
+   | child_window(title="Categories", auto_id="-31904", control_type="List")
+   |    | 
+   |    | ListItem - 'OCR settings'    (L96, T102, R916, B117)
+   |    | ['OCR settingsListItem', 'OCR settings', 'ListItem', 'ListItem0', 'ListItem1']
+   |    | child_window(title="OCR settings", control_type="ListItem")
+   |    | 
+   |    | ListItem - 'TTS'    (L96, T117, R916, B132)
+   |    | ['TTS', 'ListItem2', 'TTSListItem']
+   |    | child_window(title="TTS", control_type="ListItem")
+   |    | 
+   |    | ListItem - 'UI-related'    (L96, T132, R916, B147)
+   |    | ['UI-related', 'ListItem3', 'UI-relatedListItem']
+   |    | child_window(title="UI-related", control_type="ListItem")
+   |    | 
+   |    | ListItem - 'Output'    (L96, T147, R916, B162)
+   |    | ['ListItem4', 'Output', 'OutputListItem']
+   |    | child_window(title="Output", control_type="ListItem")
+   | 
+   | Pane - 'panel'    (L94, T220, R918, B590)
+   | ['Pane', 'panelPane', 'panel']
+   | child_window(title="panel", auto_id="-31903", control_type="Pane")
+   |    | 
+   |    | Button - 'OCR model. Indra. The model that reads scanned pages.'    (L94, T220, R918, B243)
+   |    | ['Button', 'OCR model. Indra. The model that reads scanned pages.Button', 'OCR model. Indra. The model that reads scanned pages.', 'Button0', 'Button1']
+   |    | child_window(title="OCR model. Indra. The model that reads scanned pages.", auto_id="-31900", control_type="Button")
+   |    | 
+   |    | Button - 'Render DPI. 200. How finely a scanned page is drawn before it is read. Higher is slower and sharper.'    (L94, T251, R918, B274)
+   |    | ['Button2', 'Render DPI. 200. How finely a scanned page is drawn before it is read. Higher is slower and sharper.', 'Render DPI. 200. How finely a scanned page is drawn before it is read. Higher is slower and sharper.Button']
+   |    | child_window(title="Render DPI. 200. How finely a scanned page is drawn before it is read. Higher is slower and sharper.", auto_id="-31899", control_type="Button")
+   |    | 
+   |    | Button - 'Reading mode. Auto. Whether the text layer is trusted or the page is read by OCR. Auto decides page by page.'    (L94, T282, R918, B305)
+   |    | ['Button3', 'Reading mode. Auto. Whether the text layer is trusted or the page is read by OCR. Auto decides page by page.Button', 'Reading mode. Auto. Whether the text layer is trusted or the page is read by OCR. Auto decides page by page.']
+   |    | child_window(title="Reading mode. Auto. Whether the text layer is trusted or the page is read by OCR. Auto decides page by page.", auto_id="-31898", control_type="Button")
+   |    | 
+   |    | Button - 'CPU threads. 1. How many processor threads a conversion may use. More is faster on a strong machine, slower on a weak one.'    (L94, T313, R918, B336)
+   |    | ['Button4', 'CPU threads. 1. How many processor threads a conversion may use. More is faster on a strong machine, slower on a weak one.Button', 'CPU threads. 1. How many processor threads a conversion may use. More is faster on a strong machine, slower on a weak one.']
+   |    | child_window(title="CPU threads. 1. How many processor threads a conversion may use. More is faster on a strong machine, slower on a weak one.", auto_id="-31897", control_type="Button")
+   | 
+   | Button - 'Reset to defaults'    (L94, T610, R202, B633)
+   | ['Button5', 'Reset to defaultsButton', 'Reset to defaults']
+   | child_window(title="Reset to defaults", auto_id="-31902", control_type="Button")
+   | 
+   | Button - 'OK'    (L210, T610, R285, B633)
+   | ['Button6', 'OK', 'OKButton']
+   | child_window(title="OK", auto_id="5100", control_type="Button")
+   | 
+   | Button - 'Cancel'    (L293, T610, R368, B633)
+   | ['Button7', 'Cancel', 'CancelButton']
+   | child_window(title="Cancel", auto_id="5101", control_type="Button")
+   | 
+   | Button - 'Apply'    (L376, T610, R451, B633)
+   | ['Button8', 'Apply', 'ApplyButton']
+   | child_window(title="Apply", auto_id="5102", control_type="Button")
+   | 
+   | Static - ''    (L94, T643, R918, B659)
+   | ['CategoriesStatic2', 'Static3']
+   | child_window(auto_id="-31901", control_type="Text")
+   | 
+   | Thumb - ''    (L911, T652, R928, B669)
+   | ['Thumb', 'Settings. Choose a category, then Tab to its settings.Thumb']
+   | 
+   | TitleBar - ''    (L84, T20, R928, B48)
+   | ['TitleBar']
+   |    | 
+   |    | Button - 'Close'    (L895, T18, R929, B48)
+   |    | ['Button9', 'CloseButton', 'Close']
+   |    | child_window(title="Close", control_type="Button")

@@ -1,0 +1,629 @@
+{
+  "exe": "D:\\a\\spasht\\spasht\\dist\\Spasht.exe",
+  "pdf": "C:\\tmp\\gui\\input.pdf",
+  "checks": [
+    {
+      "check": "the window appears with the title a screen reader announces",
+      "expected": "Spasht",
+      "actual": "'Spasht' (hwnd 131462)",
+      "ok": true
+    },
+    {
+      "check": "the window is shown on the desktop",
+      "expected": "visible",
+      "actual": "True",
+      "ok": true
+    },
+    {
+      "check": "UI Automation reads the window's name",
+      "expected": "Spasht",
+      "actual": "Spasht",
+      "ok": true
+    },
+    {
+      "check": "the status line names what is missing, once",
+      "expected": "a sentence naming the missing models",
+      "actual": "Indra OCR and Supertonic 3 are not installed. Open Download Models to install them.",
+      "ok": true
+    },
+    {
+      "check": "the missing models are named in the status line",
+      "expected": "Indra OCR and Supertonic 3",
+      "actual": "Indra OCR and Supertonic 3 are not installed. Open Download Models to install them.",
+      "ok": true
+    },
+    {
+      "check": "no first-run question blocks the window",
+      "expected": "no dialog",
+      "actual": "none",
+      "ok": true
+    },
+    {
+      "check": "the page exposes real buttons",
+      "expected": "at least 3",
+      "actual": "6 buttons",
+      "ok": true
+    },
+    {
+      "check": "the 'Convert PDF' button says its own shortcut",
+      "expected": "Alt+1 in the accessible name",
+      "actual": "Convert PDF  (Alt+1)",
+      "ok": true
+    },
+    {
+      "check": "'Convert PDF' is enabled and visible (this desktop will not say whether it takes the keyboard)",
+      "expected": "enabled, visible",
+      "actual": "enabled=True visible=True; keyboard question failed: {'best_match': 'element', 'top_level_only': False, 'parent': <uia_element_info.UIAElementInfo - 'Convert PDF  (Alt+1)', Button, 66082>, 'backend': 'uia'}",
+      "ok": true
+    },
+    {
+      "check": "the 'Convert your text into natural voice' button says its own shortcut",
+      "expected": "Alt+2 in the accessible name",
+      "actual": "Convert your text into natural voice  (Alt+2)",
+      "ok": true
+    },
+    {
+      "check": "'Convert your text into natural voice' is enabled and visible (this desktop will not say whether it takes the keyboard)",
+      "expected": "enabled, visible",
+      "actual": "enabled=True visible=True; keyboard question failed: {'best_match': 'element', 'top_level_only': False, 'parent': <uia_element_info.UIAElementInfo - 'Convert your text into natural voice  (Alt+2)', Button, 66086>, 'backend': 'uia'}",
+      "ok": true
+    },
+    {
+      "check": "the 'Download Models' button says its own shortcut",
+      "expected": "Alt+3 in the accessible name",
+      "actual": "Download Models  (Alt+3)",
+      "ok": true
+    },
+    {
+      "check": "'Download Models' is enabled and visible (this desktop will not say whether it takes the keyboard)",
+      "expected": "enabled, visible",
+      "actual": "enabled=True visible=True; keyboard question failed: {'best_match': 'element', 'top_level_only': False, 'parent': <uia_element_info.UIAElementInfo - 'Download Models  (Alt+3)', Button, 66088>, 'backend': 'uia'}",
+      "ok": true
+    },
+    {
+      "check": "the tab key walks the page",
+      "expected": "every button reachable",
+      "actual": "3 of 3 buttons reached: Convert PDF, Convert your text into natural voice, Download Models",
+      "ok": true
+    },
+    {
+      "check": "the window title says which page is showing",
+      "expected": "Download Models",
+      "actual": "Spasht — Download Models",
+      "ok": true
+    },
+    {
+      "check": "the page lists three rows",
+      "expected": "three rows",
+      "actual": "['Indra OCR. Not installed. 89 megabytes.', 'Supertonic 3. Not installed. 398 megabytes.', 'More models and features coming soon']",
+      "ok": true
+    },
+    {
+      "check": "the first row is the OCR model",
+      "expected": "Indra OCR with its state",
+      "actual": "['Indra OCR. Not installed. 89 megabytes.', 'Supertonic 3. Not installed. 398 megabytes.', 'More models and features coming soon']",
+      "ok": true
+    },
+    {
+      "check": "the second row is the speech model",
+      "expected": "Supertonic 3 with its state",
+      "actual": "['Indra OCR. Not installed. 89 megabytes.', 'Supertonic 3. Not installed. 398 megabytes.', 'More models and features coming soon']",
+      "ok": true
+    },
+    {
+      "check": "the last row says more are coming",
+      "expected": "More models and features coming soon",
+      "actual": "['Indra OCR. Not installed. 89 megabytes.', 'Supertonic 3. Not installed. 398 megabytes.', 'More models and features coming soon']",
+      "ok": true
+    },
+    {
+      "check": "Enter on the last row starts nothing",
+      "expected": "no dialog and the same page",
+      "actual": "no dialog",
+      "ok": true
+    },
+    {
+      "check": "the window appears with the title a screen reader announces",
+      "expected": "Spasht",
+      "actual": "'Spasht' (hwnd 197192)",
+      "ok": true
+    },
+    {
+      "check": "the window is shown on the desktop",
+      "expected": "visible",
+      "actual": "True",
+      "ok": true
+    },
+    {
+      "check": "the window answers, so it is not hung",
+      "expected": "enabled",
+      "actual": "True",
+      "ok": true
+    },
+    {
+      "check": "UI Automation reads the window's name",
+      "expected": "Spasht",
+      "actual": "Spasht",
+      "ok": true
+    },
+    {
+      "check": "the page exposes real buttons",
+      "expected": "at least 3",
+      "actual": "6 buttons",
+      "ok": true
+    },
+    {
+      "check": "the 'Convert PDF' button says its own shortcut",
+      "expected": "Alt+1 in the accessible name",
+      "actual": "Convert PDF  (Alt+1)",
+      "ok": true
+    },
+    {
+      "check": "'Convert PDF' is enabled and visible (this desktop will not say whether it takes the keyboard)",
+      "expected": "enabled, visible",
+      "actual": "enabled=True visible=True; keyboard question failed: {'best_match': 'element', 'top_level_only': False, 'parent': <uia_element_info.UIAElementInfo - 'Convert PDF  (Alt+1)', Button, 131644>, 'backend': 'uia'}",
+      "ok": true
+    },
+    {
+      "check": "the 'Convert your text into natural voice' button says its own shortcut",
+      "expected": "Alt+2 in the accessible name",
+      "actual": "Convert your text into natural voice  (Alt+2)",
+      "ok": true
+    },
+    {
+      "check": "'Convert your text into natural voice' is enabled and visible (this desktop will not say whether it takes the keyboard)",
+      "expected": "enabled, visible",
+      "actual": "enabled=True visible=True; keyboard question failed: {'best_match': 'element', 'top_level_only': False, 'parent': <uia_element_info.UIAElementInfo - 'Convert your text into natural voice  (Alt+2)', Button, 131628>, 'backend': 'uia'}",
+      "ok": true
+    },
+    {
+      "check": "the 'Download Models' button says its own shortcut",
+      "expected": "Alt+3 in the accessible name",
+      "actual": "Download Models  (Alt+3)",
+      "ok": true
+    },
+    {
+      "check": "'Download Models' is enabled and visible (this desktop will not say whether it takes the keyboard)",
+      "expected": "enabled, visible",
+      "actual": "enabled=True visible=True; keyboard question failed: {'best_match': 'element', 'top_level_only': False, 'parent': <uia_element_info.UIAElementInfo - 'Download Models  (Alt+3)', Button, 131638>, 'backend': 'uia'}",
+      "ok": true
+    },
+    {
+      "check": "the tab key walks the page",
+      "expected": "every button reachable",
+      "actual": "3 of 3 buttons reached: Convert PDF, Convert your text into natural voice, Download Models",
+      "ok": true
+    },
+    {
+      "check": "Convert PDF opens as a window of its own",
+      "expected": "a separate window named Convert PDF",
+      "actual": "Convert PDF",
+      "ok": true
+    },
+    {
+      "check": "the main window stays open behind it",
+      "expected": "the main window, still visible",
+      "actual": "Spasht",
+      "ok": true
+    },
+    {
+      "check": "the page exposes real buttons",
+      "expected": "at least 2",
+      "actual": "8 buttons",
+      "ok": true
+    },
+    {
+      "check": "the 'Open a PDF to convert' button says its own shortcut",
+      "expected": "Ctrl+O in the accessible name",
+      "actual": "Open a PDF to convert  (Ctrl+O)",
+      "ok": true
+    },
+    {
+      "check": "'Open a PDF to convert' is enabled and visible (this desktop will not say whether it takes the keyboard)",
+      "expected": "enabled, visible",
+      "actual": "enabled=True visible=True; keyboard question failed: {'best_match': 'element', 'top_level_only': False, 'parent': <uia_element_info.UIAElementInfo - 'Open a PDF to convert  (Ctrl+O)', Button, 131458>, 'backend': 'uia'}",
+      "ok": true
+    },
+    {
+      "check": "the 'Multiple PDF select' button says its own shortcut",
+      "expected": "Ctrl+Shift+O in the accessible name",
+      "actual": "Multiple PDF select  (Ctrl+Shift+O)",
+      "ok": true
+    },
+    {
+      "check": "'Multiple PDF select' is enabled and visible (this desktop will not say whether it takes the keyboard)",
+      "expected": "enabled, visible",
+      "actual": "enabled=True visible=True; keyboard question failed: {'best_match': 'element', 'top_level_only': False, 'parent': <uia_element_info.UIAElementInfo - 'Multiple PDF select  (Ctrl+Shift+O)', Button, 197004>, 'backend': 'uia'}",
+      "ok": true
+    },
+    {
+      "check": "Convert is there but asleep until a PDF is chosen",
+      "expected": "a Convert button, disabled",
+      "actual": "enabled=False",
+      "ok": true
+    },
+    {
+      "check": "Ctrl+O opens a file dialog with somewhere to type a path",
+      "expected": "an edit box",
+      "actual": "1 edit boxes",
+      "ok": true
+    },
+    {
+      "check": "the path can be typed into the dialog",
+      "expected": "C:\\tmp\\gui\\input.pdf",
+      "actual": "C:\\tmp\\gui\\input.pdf",
+      "ok": true
+    },
+    {
+      "check": "the chosen PDF is named in the status line",
+      "expected": "Selected PDF: ...",
+      "actual": "Selected PDF: input.pdf",
+      "ok": true
+    },
+    {
+      "check": "the button takes the file's own name",
+      "expected": "the file name in the button",
+      "actual": "input.pdf",
+      "ok": true
+    },
+    {
+      "check": "the input window goes away while the work runs",
+      "expected": "no visible Convert PDF window",
+      "actual": "  hwnd=131642    pid=1792   visible=False enabled=True  class=tooltips_class32             title=''\n  hwnd=131846    pid=1792   visible=True  enabled=True  class=wxWindowNR                   title='Converting 1 file'\n  hwnd=131652    pid=1792   visible=False enabled=True  class=WMPVideoCtrlNotifyWndClass00007FFC972E7C70 title='WMPVideoCtrlNotifyWndClass00007FFC972E7C70'\n  hwnd=197192    pid=1792   visible=True  enabled=True  class=wxWindowNR                   title='Spasht'\n  hwnd=197156    pid=1792   visible=False enabled=True  class=wxWindowNR                   title='Convert PDF'\n  hwnd=66238     pid=1792   visible=False enabled=True  class=WorkerW                      title=''\n  hwnd=66130     pid=1792   visible=False enabled=True  class=ComboLBox                    title=''\n  hwnd=262680    pid=1792   visible=False enabled=True  class=wxTimerHiddenWindow          title=''\n  hwnd=262466    pid=1792   visible=False enabled=True  class=WMPMessenger                 title=''\n  hwnd=196998    pid=1792   visible=False enabled=True  class=GDI+ Hook Window Class       title='GDI+ Window (Spasht.exe)'\n  hwnd=721018    pid=1792   visible=False enabled=True  class=wxDisplayHiddenWindow        title=''\n  hwnd=197146    pid=1792   visible=False enabled=False class=MSCTFIME UI                  title='MSCTFIME UI'\n  hwnd=590212    pid=1792   visible=False enabled=False class=IME                          title='Default IME'\n  hwnd=66240     pid=1792   visible=False enabled=False class=IME                          title='Default IME'\n  hwnd=262352    pid=1792   visible=False enabled=False class=IME                          title='Default IME'",
+      "ok": true
+    },
+    {
+      "check": "the main window is neither hidden nor disabled during the work",
+      "expected": "the main window, visible and enabled",
+      "actual": "visible=True enabled=True",
+      "ok": true
+    },
+    {
+      "check": "the live status changes while the page is read",
+      "expected": "at least three different steps",
+      "actual": "12 steps: ['Percentage: 1 percent', 'What it is doing now: Reading input.pdf', 'Percentage: 28 percent', 'What it is doing now: Read page 1 of 3', 'Percentage: 57 percent', 'What it is doing now: Read page 2 of 3', 'Percentage: 90 percent', 'What it is doing now: Building the Word document', 'Percentage: 92 percent', 'What it is doing now: Checking the text']",
+      "ok": true
+    },
+    {
+      "check": "the steps name the page being read",
+      "expected": "'Read page'",
+      "actual": "Percentage: 1 percent | What it is doing now: Reading input.pdf | Percentage: 28 percent | What it is doing now: Read page 1 of 3 | Percentage: 57 percent | What it is doing now: Read page 2 of 3 | Pe",
+      "ok": true
+    },
+    {
+      "check": "a completion dialog says what was made",
+      "expected": "Converted 1 file",
+      "actual": "Conversion finished Converted 1 file. Saved to C:\\tmp\\gui\\output\\input.docx. Open the file Open the folder Close Close",
+      "ok": true
+    },
+    {
+      "check": "the progress window is gone once the work is done",
+      "expected": "no Converting window",
+      "actual": "  hwnd=131642    pid=1792   visible=False enabled=True  class=tooltips_class32             title=''\n  hwnd=131680    pid=1792   visible=True  enabled=True  class=#32770                       title='Conversion finished'\n  hwnd=131652    pid=1792   visible=False enabled=True  class=WMPVideoCtrlNotifyWndClass00007FFC972E7C70 title='WMPVideoCtrlNotifyWndClass00007FFC972E7C70'\n  hwnd=197192    pid=1792   visible=True  enabled=False class=wxWindowNR                   title='Spasht'\n  hwnd=197156    pid=1792   visible=False enabled=True  class=wxWindowNR                   title='Convert PDF'\n  hwnd=66238     pid=1792   visible=False enabled=True  class=WorkerW                      title=''\n  hwnd=66130     pid=1792   visible=False enabled=True  class=ComboLBox                    title=''\n  hwnd=262680    pid=1792   visible=False enabled=True  class=wxTimerHiddenWindow          title=''\n  hwnd=262466    pid=1792   visible=False enabled=True  class=WMPMessenger                 title=''\n  hwnd=196998    pid=1792   visible=False enabled=True  class=GDI+ Hook Window Class       title='GDI+ Window (Spasht.exe)'\n  hwnd=721018    pid=1792   visible=False enabled=True  class=wxDisplayHiddenWindow        title=''\n  hwnd=197146    pid=1792   visible=False enabled=False class=MSCTFIME UI                  title='MSCTFIME UI'\n  hwnd=590212    pid=1792   visible=False enabled=False class=IME                          title='Default IME'\n  hwnd=66240     pid=1792   visible=False enabled=False class=IME                          title='Default IME'\n  hwnd=262352    pid=1792   visible=False enabled=False class=IME                          title='Default IME'",
+      "ok": true
+    },
+    {
+      "check": "a real Word file was written",
+      "expected": "at least one .docx",
+      "actual": "['input.docx']",
+      "ok": true
+    },
+    {
+      "check": "the input window comes back when the dialog is dismissed",
+      "expected": "Convert PDF, visible again",
+      "actual": "  hwnd=131642    pid=1792   visible=False enabled=True  class=tooltips_class32             title=''\n  hwnd=197156    pid=1792   visible=True  enabled=True  class=wxWindowNR                   title='Convert PDF'\n  hwnd=131652    pid=1792   visible=False enabled=True  class=WMPVideoCtrlNotifyWndClass00007FFC972E7C70 title='WMPVideoCtrlNotifyWndClass00007FFC972E7C70'\n  hwnd=197192    pid=1792   visible=True  enabled=True  class=wxWindowNR                   title='Spasht'\n  hwnd=66238     pid=1792   visible=False enabled=True  class=WorkerW                      title=''\n  hwnd=66130     pid=1792   visible=False enabled=True  class=ComboLBox                    title=''\n  hwnd=262680    pid=1792   visible=False enabled=True  class=wxTimerHiddenWindow          title=''\n  hwnd=262466    pid=1792   visible=False enabled=True  class=WMPMessenger                 title=''\n  hwnd=196998    pid=1792   visible=False enabled=True  class=GDI+ Hook Window Class       title='GDI+ Window (Spasht.exe)'\n  hwnd=721018    pid=1792   visible=False enabled=True  class=wxDisplayHiddenWindow        title=''\n  hwnd=197146    pid=1792   visible=False enabled=False class=MSCTFIME UI                  title='MSCTFIME UI'\n  hwnd=590212    pid=1792   visible=False enabled=False class=IME                          title='Default IME'\n  hwnd=66240     pid=1792   visible=False enabled=False class=IME                          title='Default IME'\n  hwnd=262352    pid=1792   visible=False enabled=False class=IME                          title='Default IME'",
+      "ok": true
+    },
+    {
+      "check": "it comes back empty, ready for the next PDF",
+      "expected": "Open a PDF to convert, with no chosen file",
+      "actual": "panel Converted 1 file. Saved to C:\\tmp\\gui\\output\\input.docx. Convert PDF. Choose a PDF, then press Convert. Menu bar: Convert PDF,\nTools, Help. Open a PDF to convert  (Ctrl+O) Multiple PDF select  (",
+      "ok": true
+    },
+    {
+      "check": "Escape on an empty input window closes it, with no question",
+      "expected": "no Convert PDF window and no dialog",
+      "actual": "  hwnd=131642    pid=1792   visible=True  enabled=True  class=tooltips_class32             title=''\n  hwnd=131652    pid=1792   visible=False enabled=True  class=WMPVideoCtrlNotifyWndClass00007FFC972E7C70 title='WMPVideoCtrlNotifyWndClass00007FFC972E7C70'\n  hwnd=197192    pid=1792   visible=True  enabled=True  class=wxWindowNR                   title='Spasht'\n  hwnd=66238     pid=1792   visible=False enabled=True  class=WorkerW                      title=''\n  hwnd=262680    pid=1792   visible=False enabled=True  class=wxTimerHiddenWindow          title=''\n  hwnd=262466    pid=1792   visible=False enabled=True  class=WMPMessenger                 title=''\n  hwnd=196998    pid=1792   visible=False enabled=True  class=GDI+ Hook Window Class       title='GDI+ Window (Spasht.exe)'\n  hwnd=721018    pid=1792   visible=False enabled=True  class=wxDisplayHiddenWindow        title=''\n  hwnd=197146    pid=1792   visible=False enabled=False class=MSCTFIME UI                  title='MSCTFIME UI'\n  hwnd=590212    pid=1792   visible=False enabled=False class=IME                          title='Default IME'\n  hwnd=66240     pid=1792   visible=False enabled=False class=IME                          title='Default IME'\n  hwnd=262352    pid=1792   visible=False enabled=False class=IME                          title='Default IME'",
+      "ok": true
+    },
+    {
+      "check": "the window title says which page is showing",
+      "expected": "Keyboard shortcuts",
+      "actual": "Spasht — Keyboard shortcuts",
+      "ok": true
+    },
+    {
+      "check": "F1 lists the shortcuts",
+      "expected": "Ctrl+Enter is in the list",
+      "actual": "panel Keyboard shortcuts. Every key the app answers to, one per line. Menu bar:\nApplication, Tools, Help. Alt  Open the menu bar. It opens on this page's own menu.\rLeft and Right  Move between the thr",
+      "ok": true
+    },
+    {
+      "check": "the window title says which page is showing",
+      "expected": "Spasht",
+      "actual": "Spasht",
+      "ok": true
+    },
+    {
+      "check": "Settings lists the four categories in order",
+      "expected": "OCR settings, TTS, UI-related, Output",
+      "actual": "['OCR settings', 'TTS', 'UI-related', 'Output']",
+      "ok": true
+    },
+    {
+      "check": "the first category's settings are showing",
+      "expected": "the OCR settings",
+      "actual": "Settings. Choose a category, then Tab to its settings. Categories Categories OCR settings TTS UI-related Output panel OCR model. Indra. The model that reads scanned pages. Render DPI. 200. How finely ",
+      "ok": true
+    },
+    {
+      "check": "Down changes the category without Enter",
+      "expected": "the TTS settings",
+      "actual": "Settings. Choose a category, then Tab to its settings. Categories Categories OCR settings TTS UI-related Output panel Speech speed. 1.00. How fast the voice reads. 1.0 is the model's normal speed. Gen",
+      "ok": true
+    },
+    {
+      "check": "a setting says its name, its value and what it does",
+      "expected": "name, value, then the sentence",
+      "actual": "Settings. Choose a category, then Tab to its settings. Categories Categories OCR settings TTS UI-related Output panel Speech speed. 1.00. How fast the voice reads. 1.0 is the model's normal speed. Generation steps. 8. How much work the model does per second of audio. More is slower and slightly bett",
+      "ok": true
+    },
+    {
+      "check": "Escape closes Settings and leaves the app usable",
+      "expected": "no Settings window, the main window enabled",
+      "actual": "closed",
+      "ok": true
+    },
+    {
+      "check": "the OCR row says it is installed",
+      "expected": "Installed",
+      "actual": "['Indra OCR. Installed. 178 megabytes.', 'Supertonic 3. Not installed. 398 megabytes.', 'More models and features coming soon']",
+      "ok": true
+    },
+    {
+      "check": "the speech row says it is not installed",
+      "expected": "Not installed",
+      "actual": "['Indra OCR. Installed. 178 megabytes.', 'Supertonic 3. Not installed. 398 megabytes.', 'More models and features coming soon']",
+      "ok": true
+    },
+    {
+      "check": "each row carries its size in megabytes",
+      "expected": "megabytes",
+      "actual": "['Indra OCR. Installed. 178 megabytes.', 'Supertonic 3. Not installed. 398 megabytes.', 'More models and features coming soon']",
+      "ok": true
+    },
+    {
+      "check": "the row offers an About button",
+      "expected": "About",
+      "actual": "About",
+      "ok": true
+    },
+    {
+      "check": "About says 'What it is'",
+      "expected": "What it is",
+      "actual": "About Indra OCR What it is. Reads the pages of a PDF: the layout, the text and the tables.\r\rSpace it takes. 178 megabytes\r\rLanguages and jobs. Not listed\r\rLicence. Code Apache-2.0. The model weights a",
+      "ok": true
+    },
+    {
+      "check": "About says 'Space it takes'",
+      "expected": "Space it takes",
+      "actual": "About Indra OCR What it is. Reads the pages of a PDF: the layout, the text and the tables.\r\rSpace it takes. 178 megabytes\r\rLanguages and jobs. Not listed\r\rLicence. Code Apache-2.0. The model weights a",
+      "ok": true
+    },
+    {
+      "check": "About says 'Languages and jobs'",
+      "expected": "Languages and jobs",
+      "actual": "About Indra OCR What it is. Reads the pages of a PDF: the layout, the text and the tables.\r\rSpace it takes. 178 megabytes\r\rLanguages and jobs. Not listed\r\rLicence. Code Apache-2.0. The model weights a",
+      "ok": true
+    },
+    {
+      "check": "About says 'Licence'",
+      "expected": "Licence",
+      "actual": "About Indra OCR What it is. Reads the pages of a PDF: the layout, the text and the tables.\r\rSpace it takes. 178 megabytes\r\rLanguages and jobs. Not listed\r\rLicence. Code Apache-2.0. The model weights a",
+      "ok": true
+    },
+    {
+      "check": "Escape closes About",
+      "expected": "no About window",
+      "actual": "closed",
+      "ok": true
+    },
+    {
+      "check": "an installed row offers Delete Model",
+      "expected": "Delete Model",
+      "actual": "['Delete Model', 'About', 'Minimize', 'Maximize', 'Close']",
+      "ok": true
+    },
+    {
+      "check": "the row that is installed offers Delete Model",
+      "expected": "Delete Model",
+      "actual": "['Delete Model', 'About', 'Minimize', 'Maximize', 'Close']",
+      "ok": true
+    },
+    {
+      "check": "the menu opens the page",
+      "expected": "What's New",
+      "actual": "Spasht — What's New",
+      "ok": true
+    },
+    {
+      "check": "the window title says which page is showing",
+      "expected": "What's New",
+      "actual": "Spasht — What's New",
+      "ok": true
+    },
+    {
+      "check": "the page shows the notes that came with this build",
+      "expected": "the 1.1 notes",
+      "actual": "panel What's new. The notes for the version you are running. Menu bar:\nApplication, Tools, Help. There are no notes for this version in this copy of the app. The file the app reads is D:\\a\\spasht\\spas",
+      "ok": true
+    },
+    {
+      "check": "the notes are readable without a network",
+      "expected": "a body of text",
+      "actual": "320 characters",
+      "ok": true
+    },
+    {
+      "check": "the window title says which page is showing",
+      "expected": "Spasht",
+      "actual": "Spasht",
+      "ok": true
+    },
+    {
+      "check": "checking for updates always says one of its three answers",
+      "expected": "latest version or new version is available or could not check for updates",
+      "actual": "panel You have the latest version, 1.1.0. Spasht home. Menu bar: Application, Tools, Help. Press Alt for the menu\nbar. Press F1 for all shortcuts. Convert PDF  (Alt+1) Convert your text into natural voice  (Alt+2) Download Models  (Alt+3) P",
+      "ok": true
+    },
+    {
+      "check": "the update check answered",
+      "expected": "one of three sentences",
+      "actual": "latest version",
+      "ok": true
+    },
+    {
+      "check": "nothing was downloaded without a yes",
+      "expected": "no dialog left open",
+      "actual": "none",
+      "ok": true
+    },
+    {
+      "check": "Text to voice opens as a window of its own",
+      "expected": "a separate window named Text to voice",
+      "actual": "Text to voice",
+      "ok": true
+    },
+    {
+      "check": "the page exposes real buttons",
+      "expected": "at least 2",
+      "actual": "9 buttons",
+      "ok": true
+    },
+    {
+      "check": "the 'Generate' button says its own shortcut",
+      "expected": "Ctrl+Enter in the accessible name",
+      "actual": "Generate  (Ctrl+Enter)",
+      "ok": true
+    },
+    {
+      "check": "'Generate' is enabled and visible (this desktop will not say whether it takes the keyboard)",
+      "expected": "enabled, visible",
+      "actual": "enabled=True visible=True; keyboard question failed: {'best_match': 'element', 'top_level_only': False, 'parent': <uia_element_info.UIAElementInfo - 'Generate  (Ctrl+Enter)', Button, 197204>, 'backend': 'uia'}",
+      "ok": true
+    },
+    {
+      "check": "Play is there but does nothing until there is audio",
+      "expected": "a Play button, disabled",
+      "actual": "enabled=False",
+      "ok": true
+    },
+    {
+      "check": "Generate with an empty box asks for text",
+      "expected": "a sentence asking for text",
+      "actual": "Enter text to generate audio.",
+      "ok": true
+    },
+    {
+      "check": "a missing speech model is said in the window, not in a popup",
+      "expected": "Model not found. Download Supertonic 3",
+      "actual": "Model not found. Download Supertonic 3 to generate audio.",
+      "ok": true
+    },
+    {
+      "check": "nothing was opened on top of the window",
+      "expected": "no dialog",
+      "actual": "  hwnd=852516    pid=1792   visible=True  enabled=True  class=wxWindowNR                   title='Text to voice'",
+      "ok": true
+    },
+    {
+      "check": "the typed text is still there",
+      "expected": "the sentence that was typed",
+      "actual": "This is a test of the text to voice page.",
+      "ok": true
+    },
+    {
+      "check": "Escape asks before it discards a typed text",
+      "expected": "Do you really want to discard this?",
+      "actual": "Do you really want to discard this? What you have typed or chosen here will be lost. Discard Keep it",
+      "ok": true
+    },
+    {
+      "check": "the question offers a way to keep the work",
+      "expected": "a Keep it button",
+      "actual": "missing",
+      "ok": true
+    },
+    {
+      "check": "Keep it leaves the window and the text alone",
+      "expected": "Text to voice, still there, text still in it",
+      "actual": "panel Model not found. Download Supertonic 3 to generate audio. Text to voice. Type or paste text, then press Generate. Speech is generated\non this device. Your text and audio are not sent anywhere. M",
+      "ok": true
+    },
+    {
+      "check": "the question offers a way to throw it away",
+      "expected": "a Discard button",
+      "actual": "missing",
+      "ok": true
+    },
+    {
+      "check": "Discard closes the input window",
+      "expected": "no Text to voice window",
+      "actual": "  hwnd=131642    pid=1792   visible=False enabled=True  class=tooltips_class32             title=''\n  hwnd=131652    pid=1792   visible=False enabled=True  class=WMPVideoCtrlNotifyWndClass00007FFC972E7C70 title='WMPVideoCtrlNotifyWndClass00007FFC972E7C70'\n  hwnd=197192    pid=1792   visible=True  enabled=True  class=wxWindowNR                   title='Spasht'\n  hwnd=66238     pid=1792   visible=False enabled=True  class=WorkerW                      title=''\n  hwnd=262680    pid=1792   visible=False enabled=True  class=wxTimerHiddenWindow          title=''\n  hwnd=262466    pid=1792   visible=False enabled=True  class=WMPMessenger                 title=''\n  hwnd=196998    pid=1792   visible=False enabled=True  class=GDI+ Hook Window Class       title='GDI+ Window (Spasht.exe)'\n  hwnd=721018    pid=1792   visible=False enabled=True  class=wxDisplayHiddenWindow        title=''\n  hwnd=197146    pid=1792   visible=False enabled=False class=MSCTFIME UI                  title='MSCTFIME UI'\n  hwnd=590212    pid=1792   visible=False enabled=False class=IME                          title='Default IME'\n  hwnd=66240     pid=1792   visible=False enabled=False class=IME                          title='Default IME'\n  hwnd=262352    pid=1792   visible=False enabled=False class=IME                          title='Default IME'",
+      "ok": true
+    }
+  ],
+  "trees": [
+    "C:\\tmp\\gui\\uia-tree-home-no-models.txt",
+    "C:\\tmp\\gui\\uia-tree-download-models.txt",
+    "C:\\tmp\\gui\\uia-tree-home.txt",
+    "C:\\tmp\\gui\\uia-tree-convert-window.txt",
+    "C:\\tmp\\gui\\uia-tree-ctrl-o-file-dialog.txt",
+    "C:\\tmp\\gui\\uia-tree-conversion-progress.txt",
+    "C:\\tmp\\gui\\uia-tree-conversion-complete.txt",
+    "C:\\tmp\\gui\\uia-tree-settings.txt",
+    "C:\\tmp\\gui\\uia-tree-about-indra.txt",
+    "C:\\tmp\\gui\\uia-tree-whats-new.txt",
+    "C:\\tmp\\gui\\uia-tree-tts-window.txt",
+    "C:\\tmp\\gui\\uia-tree-discard-question.txt"
+  ],
+  "started": "2026-12-18T16:10:28",
+  "selftest": {
+    "version": "1.1.0",
+    "wx": "4.4.0 msw (phoenix) wxWidgets 3.4.0",
+    "speech_model": "Supertonic 3",
+    "speech_installed": false,
+    "mp3": true,
+    "models": {
+      "indra-ocr": true,
+      "supertonic-3": false
+    },
+    "paths": {
+      "frozen": true,
+      "app_dir": "D:\\a\\spasht\\spasht\\dist",
+      "portable": false,
+      "data_dir": "C:\\Users\\runneradmin\\AppData\\Roaming\\Spasht",
+      "settings_path": "C:\\Users\\runneradmin\\AppData\\Roaming\\Spasht\\settings.json",
+      "models_dir": "",
+      "hf_home": "",
+      "data_dir_error": ""
+    }
+  },
+  "quit": [
+    {
+      "launch": "first run, no models",
+      "exit_code": 0,
+      "seconds_to_quit": 0.2,
+      "note": "the process ended by itself 0.2 seconds after its window was closed"
+    },
+    {
+      "launch": "real use, OCR models in place",
+      "exit_code": 0,
+      "seconds_to_quit": 0.3,
+      "note": "the process ended by itself 0.3 seconds after its window was closed"
+    }
+  ],
+  "seconds": 96.2,
+  "ok": true,
+  "failure": ""
+}

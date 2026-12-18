@@ -1,0 +1,56 @@
+Control Identifiers:
+
+Dialog - 'Converting 1 file'    (L78, T78, R758, B538)
+['Dialog', 'Converting 1 file', 'Converting 1 fileDialog', 'Converting 1 file0', 'Converting 1 file1']
+child_window(title="Converting 1 file", control_type="Window")
+   | 
+   | Pane - 'panel'    (L86, T109, R750, B530)
+   | ['Pane', 'panelPane', 'panel']
+   | child_window(title="panel", auto_id="-31928", control_type="Pane")
+   |    | 
+   |    | Static - 'Converting 1 file'    (L96, T119, R740, B163)
+   |    | ['Converting 1 fileStatic', 'Converting 1 file2', 'Static']
+   |    | child_window(title="Converting 1 file", auto_id="-31927", control_type="Text")
+   |    | 
+   |    | ListBox - 'Converting 1 file'    (L96, T173, R740, B431)
+   |    | ['ListBox', 'Converting 1 file3', 'Converting 1 fileListBox']
+   |    | child_window(title="Converting 1 file", auto_id="-31926", control_type="List")
+   |    |    | 
+   |    |    | ListItem - 'Percentage: 1 percent'    (L98, T175, R738, B190)
+   |    |    | ['Percentage: 1 percent', 'Percentage: 1 percentListItem', 'ListItem', 'ListItem0', 'ListItem1']
+   |    |    | child_window(title="Percentage: 1 percent", control_type="ListItem")
+   |    |    | 
+   |    |    | ListItem - 'What it is doing now: Reading input.pdf'    (L98, T190, R738, B205)
+   |    |    | ['What it is doing now: Reading input.pdf', 'ListItem2', 'What it is doing now: Reading input.pdfListItem']
+   |    |    | child_window(title="What it is doing now: Reading input.pdf", control_type="ListItem")
+   |    | 
+   |    | Progress - ''    (L96, T441, R740, B456)
+   |    | ['Converting 1 fileProgress', 'Progress']
+   |    | child_window(auto_id="-31925", control_type="ProgressBar")
+   |    | 
+   |    | Button - 'Stop  (Escape)'    (L605, T476, R732, B520)
+   |    | ['Button', 'Stop  (Escape)Button', 'Stop  (Escape)', 'Button0', 'Button1']
+   |    | child_window(title="Stop  (Escape)", auto_id="-31924", control_type="Button")
+   | 
+   | TitleBar - ''    (L102, T81, R750, B109)
+   | ['TitleBar']
+   |    | 
+   |    | Menu - 'System'    (L86, T86, R108, B108)
+   |    | ['System', 'SystemMenu', 'Menu', 'System0', 'System1']
+   |    | child_window(title="System", auto_id="MenuBar", control_type="MenuBar")
+   |    |    | 
+   |    |    | MenuItem - 'System'    (L86, T86, R108, B108)
+   |    |    | ['MenuItem', 'System2', 'SystemMenuItem']
+   |    |    | child_window(title="System", control_type="MenuItem")
+   |    | 
+   |    | Button - 'Minimize'    (L611, T79, R658, B109)
+   |    | ['Button2', 'Minimize', 'MinimizeButton']
+   |    | child_window(title="Minimize", control_type="Button")
+   |    | 
+   |    | Button - 'Maximize'    (L658, T79, R704, B109)
+   |    | ['Button3', 'MaximizeButton', 'Maximize']
+   |    | child_window(title="Maximize", control_type="Button")
+   |    | 
+   |    | Button - 'Close'    (L704, T79, R751, B109)
+   |    | ['Button4', 'CloseButton', 'Close']
+   |    | child_window(title="Close", control_type="Button")

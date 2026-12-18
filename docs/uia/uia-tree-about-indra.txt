@@ -1,0 +1,39 @@
+Control Identifiers:
+
+Dialog - 'About Indra OCR'    (L76, T95, R736, B575)
+['Dialog', 'About Indra OCR', 'About Indra OCRDialog', 'About Indra OCR0', 'About Indra OCR1']
+child_window(title="About Indra OCR", control_type="Window")
+   | 
+   | Static - 'About Indra OCR'    (L94, T136, R718, B180)
+   | ['About Indra OCR2', 'About Indra OCRStatic', 'Static']
+   | child_window(title="About Indra OCR", auto_id="-31883", control_type="Text")
+   | 
+   | Document - 'What it is. Reads the pages of a PDF: the layout, the text and the tables.\r\rSpace it takes. 178 megabytes\r\rLanguages and jobs. Not listed\r\rLicence. Code Apache-2.0. The model weights are on Hugging Face under a modified OpenRAIL-M licence, free for personal use and for companies under 5 million dollars.'    (L94, T190, R718, B524)
+   | ['Document', 'What it is. Reads the pages of a PDF: the layout, the text and the tables.\r\rSpace it takes. 178 megabytes\r\rLanguages and jobs. Not listed\r\rLicence. Code Apache-2.0. The model weights are on Hugging Face under a modified OpenRAIL-M licence, free for personal use and for companies under 5 million dollars.', 'What it is. Reads the pages of a PDF: the layout, the text and the tables.\r\rSpace it takes. 178 megabytes\r\rLanguages and jobs. Not listed\r\rLicence. Code Apache-2.0. The model weights are on Hugging Face under a modified OpenRAIL-M licence, free for personal use and for companies under 5 million dollars.Document']
+   | child_window(title="What it is. Reads the pages of a PDF: the layout, the text and the tables.\r\rSpace it takes. 178 megabytes\r\rLanguages and jobs. Not listed\r\rLicence. Code Apache-2.0. The model weights are on Hugging Face under a modified OpenRAIL-M licence, free for personal use and for companies under 5 million dollars.", auto_id="-31882", control_type="Document")
+   |    | 
+   |    | ScrollBar - 'Vertical'    (L699, T192, R716, B522)
+   |    | ['ScrollBar', 'Vertical', 'VerticalScrollBar']
+   |    | child_window(title="Vertical", auto_id="NonClientVerticalScrollBar", control_type="ScrollBar")
+   |    |    | 
+   |    |    | Button - 'Line up'    (L699, T192, R716, B209)
+   |    |    | ['Button', 'Line up', 'Line upButton', 'Button0', 'Button1']
+   |    |    | child_window(title="Line up", auto_id="UpButton", control_type="Button")
+   |    |    | 
+   |    |    | Button - 'Line down'    (L699, T505, R716, B522)
+   |    |    | ['Button2', 'Line down', 'Line downButton']
+   |    |    | child_window(title="Line down", auto_id="DownButton", control_type="Button")
+   | 
+   | Button - 'Close'    (L643, T534, R718, B557)
+   | ['Button3', 'CloseButton', 'Close', 'CloseButton0', 'CloseButton1', 'Close0', 'Close1']
+   | child_window(title="Close", auto_id="5100", control_type="Button")
+   | 
+   | Thumb - ''    (L711, T550, R728, B567)
+   | ['Thumb', 'About Indra OCRThumb']
+   | 
+   | TitleBar - ''    (L84, T98, R728, B126)
+   | ['TitleBar']
+   |    | 
+   |    | Button - 'Close'    (L695, T96, R729, B126)
+   |    | ['Button4', 'CloseButton2', 'Close2']
+   |    | child_window(title="Close", control_type="Button")

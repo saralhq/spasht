@@ -1,0 +1,336 @@
+Control Identifiers:
+
+Dialog - 'Choose a PDF'    (L98, T31, R723, B511)
+['Dialog', 'Choose a PDF', 'Choose a PDFDialog']
+child_window(title="Choose a PDF", control_type="Window")
+   | 
+   | Pane - ''    (L106, T117, R715, B422)
+   | ['Pane', 'Pane0', 'Pane1']
+   |    | 
+   |    | Toolbar - 'Command Module'    (L106, T117, R715, B148)
+   |    | ['Command Module', 'Toolbar', 'Command ModuleToolbar', 'Toolbar0', 'Toolbar1']
+   |    | child_window(title="Command Module", auto_id="FolderBandModuleInner", control_type="ToolBar")
+   |    |    | 
+   |    |    | Button - '&Help'    (L678, T119, R706, B145)
+   |    |    | ['Button', '&Help', '&HelpButton', 'Button0', 'Button1']
+   |    |    | child_window(title="&Help", auto_id="HelpButton", control_type="Button")
+   |    |    | 
+   |    |    | CheckBox - 'Preview pane'    (L642, T119, R670, B145)
+   |    |    | ['CheckBox', 'Preview paneCheckBox', 'Preview pane']
+   |    |    | child_window(title="Preview pane", auto_id="PreviewButton", control_type="CheckBox")
+   |    |    | 
+   |    |    | SplitButton - 'Details'    (L587, T119, R642, B145)
+   |    |    | ['DetailsSplitButton', 'Details', 'SplitButton', 'SplitButton0', 'SplitButton1']
+   |    |    | child_window(title="Details", auto_id="ViewControl", control_type="SplitButton")
+   |    |    |    | 
+   |    |    |    | Button - 'View Slider'    (L614, T119, R632, B145)
+   |    |    |    | ['Button2', 'View Slider', 'View SliderButton']
+   |    |    |    | child_window(title="View Slider", auto_id="SplitMenuButton", control_type="Button")
+   |    |    | 
+   |    |    | Button - 'Organize'    (L109, T119, R200, B145)
+   |    |    | ['Button3', 'OrganizeButton', 'Organize']
+   |    |    | child_window(title="Organize", auto_id="{7DDC1264-7E4D-4F74-BBC0-D191987C8D0F}", control_type="Button")
+   |    |    | 
+   |    |    | Button - 'New folder'    (L200, T119, R288, B145)
+   |    |    | ['Button4', 'New folderButton', 'New folder']
+   |    |    | child_window(title="New folder", auto_id="{E44616AD-6DF1-4B94-85A4-E465AE8A19DB}", control_type="Button")
+   |    | 
+   |    | Pane - 'Control Host'    (L108, T148, R262, B422)
+   |    | ['Pane2', 'Control Host', 'Control HostPane']
+   |    | child_window(title="Control Host", auto_id="ProperTreeHost", control_type="Pane")
+   |    |    | 
+   |    |    | TreeView - 'Navigation Pane'    (L108, T148, R262, B422)
+   |    |    | ['Navigation PaneTreeView', 'Navigation Pane', 'TreeView', 'TreeView0', 'TreeView1']
+   |    |    | child_window(title="Navigation Pane", auto_id="100", control_type="Tree")
+   |    |    |    | 
+   |    |    |    | ScrollBar - 'Vertical'    (L245, T148, R262, B422)
+   |    |    |    | ['ScrollBar', 'Vertical', 'VerticalScrollBar', 'ScrollBar0', 'ScrollBar1']
+   |    |    |    | child_window(title="Vertical", auto_id="NonClientVerticalScrollBar", control_type="ScrollBar")
+   |    |    |    |    | 
+   |    |    |    |    | Button - 'Line up'    (L245, T148, R262, B165)
+   |    |    |    |    | ['Button5', 'Line up', 'Line upButton']
+   |    |    |    |    | child_window(title="Line up", auto_id="UpButton", control_type="Button")
+   |    |    |    |    | 
+   |    |    |    |    | Thumb - 'Position'    (L245, T165, R262, B285)
+   |    |    |    |    | ['PositionThumb', 'Position', 'Thumb', 'PositionThumb0', 'PositionThumb1', 'Position0', 'Position1', 'Thumb0', 'Thumb1']
+   |    |    |    |    | child_window(title="Position", auto_id="ScrollbarThumb", control_type="Thumb")
+   |    |    |    |    | 
+   |    |    |    |    | Button - 'Page down'    (L245, T285, R262, B405)
+   |    |    |    |    | ['Button6', 'Page down', 'Page downButton']
+   |    |    |    |    | child_window(title="Page down", auto_id="DownPageButton", control_type="Button")
+   |    |    |    |    | 
+   |    |    |    |    | Button - 'Line down'    (L245, T405, R262, B422)
+   |    |    |    |    | ['Button7', 'Line down', 'Line downButton']
+   |    |    |    |    | child_window(title="Line down", auto_id="DownButton", control_type="Button")
+   |    |    |    | 
+   |    |    |    | TreeItem - 'Desktop'    (L0, T0, R0, B0)
+   |    |    |    | ['TreeItem', 'Desktop', 'DesktopTreeItem', 'TreeItem0', 'TreeItem1']
+   |    |    |    | child_window(title="Desktop", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'Home'    (L159, T154, R196, B186)
+   |    |    |    |    | ['HomeTreeItem', 'TreeItem2', 'Home']
+   |    |    |    |    | child_window(title="Home", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'Gallery'    (L159, T186, R199, B218)
+   |    |    |    |    | ['GalleryTreeItem', 'Gallery', 'TreeItem3']
+   |    |    |    |    | child_window(title="Gallery", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'Start of Quick Access - Desktop (pinned)'    (L159, T250, R206, B282)
+   |    |    |    |    | ['TreeItem4', 'Start of Quick Access - Desktop (pinned)TreeItem', 'Start of Quick Access - Desktop (pinned)']
+   |    |    |    |    | child_window(title="Start of Quick Access - Desktop (pinned)", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'Downloads (pinned)'    (L159, T282, R222, B314)
+   |    |    |    |    | ['TreeItem5', 'Downloads (pinned)', 'Downloads (pinned)TreeItem']
+   |    |    |    |    | child_window(title="Downloads (pinned)", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'Documents (pinned)'    (L159, T314, R224, B346)
+   |    |    |    |    | ['Documents (pinned)', 'TreeItem6', 'Documents (pinned)TreeItem']
+   |    |    |    |    | child_window(title="Documents (pinned)", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'Pictures (pinned)'    (L159, T346, R205, B378)
+   |    |    |    |    | ['TreeItem7', 'Pictures (pinned)TreeItem', 'Pictures (pinned)']
+   |    |    |    |    | child_window(title="Pictures (pinned)", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'Music (pinned)'    (L159, T378, R195, B410)
+   |    |    |    |    | ['Music (pinned)', 'TreeItem8', 'Music (pinned)TreeItem']
+   |    |    |    |    | child_window(title="Music (pinned)", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'End of Quick Access - Videos (pinned)'    (L159, T410, R198, B422)
+   |    |    |    |    | ['TreeItem9', 'End of Quick Access - Videos (pinned)TreeItem', 'End of Quick Access - Videos (pinned)']
+   |    |    |    |    | child_window(title="End of Quick Access - Videos (pinned)", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'This PC'    (L0, T0, R0, B0)
+   |    |    |    |    | ['TreeItem10', 'This PC', 'This PCTreeItem']
+   |    |    |    |    | child_window(title="This PC", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'Temp (D:)'    (L0, T0, R0, B0)
+   |    |    |    |    | ['Temp (D:)TreeItem', 'Temp (D:)', 'TreeItem11']
+   |    |    |    |    | child_window(title="Temp (D:)", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'Network'    (L0, T0, R0, B0)
+   |    |    |    |    | ['NetworkTreeItem', 'TreeItem12', 'Network']
+   |    |    |    |    | child_window(title="Network", control_type="TreeItem")
+   |    |    |    |    | 
+   |    |    |    |    | TreeItem - 'Linux'    (L0, T0, R0, B0)
+   |    |    |    |    | ['Linux', 'TreeItem13', 'LinuxTreeItem']
+   |    |    |    |    | child_window(title="Linux", control_type="TreeItem")
+   |    | 
+   |    | Pane - 'Shell Folder View'    (L266, T148, R715, B422)
+   |    | ['Shell Folder ViewPane', 'Pane3', 'Shell Folder View']
+   |    | child_window(title="Shell Folder View", auto_id="listview", control_type="Pane")
+   |    |    | 
+   |    |    | ListBox - 'Items View'    (L266, T148, R715, B422)
+   |    |    | ['ListBox', 'Items View', 'Items ViewListBox']
+   |    |    | child_window(title="Items View", control_type="List")
+   |    |    |    | 
+   |    |    |    | ScrollBar - 'Horizontal'    (L266, T405, R715, B422)
+   |    |    |    | ['Horizontal', 'ScrollBar2', 'HorizontalScrollBar']
+   |    |    |    | child_window(title="Horizontal", auto_id="HorizontalScrollBar", control_type="ScrollBar")
+   |    |    |    |    | 
+   |    |    |    |    | Button - 'Column left'    (L266, T405, R283, B422)
+   |    |    |    |    | ['Button8', 'Column left', 'Column leftButton']
+   |    |    |    |    | child_window(title="Column left", auto_id="UpButton", control_type="Button")
+   |    |    |    |    | 
+   |    |    |    |    | Thumb - 'Position'    (L283, T405, R581, B422)
+   |    |    |    |    | ['PositionThumb2', 'Position2', 'Thumb2']
+   |    |    |    |    | child_window(title="Position", auto_id="ScrollbarThumb", control_type="Thumb")
+   |    |    |    |    | 
+   |    |    |    |    | Button - 'Page right'    (L581, T405, R698, B422)
+   |    |    |    |    | ['Button9', 'Page rightButton', 'Page right']
+   |    |    |    |    | child_window(title="Page right", auto_id="DownPageButton", control_type="Button")
+   |    |    |    |    | 
+   |    |    |    |    | Button - 'Column right'    (L698, T405, R715, B422)
+   |    |    |    |    | ['Button10', 'Column right', 'Column rightButton']
+   |    |    |    |    | child_window(title="Column right", auto_id="DownButton", control_type="Button")
+   |    |    |    | 
+   |    |    |    | Header - 'Header'    (L266, T148, R892, B173)
+   |    |    |    | ['Header', 'HeaderHeader']
+   |    |    |    | child_window(title="Header", control_type="Header")
+   |    |    |    |    | 
+   |    |    |    |    | SplitButton - 'Name'    (L266, T148, R538, B173)
+   |    |    |    |    | ['Name', 'NameSplitButton', 'SplitButton2']
+   |    |    |    |    | child_window(title="Name", auto_id="System.ItemNameDisplay", control_type="SplitButton")
+   |    |    |    |    |    | 
+   |    |    |    |    |    | Button - 'Filter dropdown'    (L522, T148, R537, B173)
+   |    |    |    |    |    | ['Button11', 'Filter dropdown', 'Filter dropdownButton', 'Filter dropdown0', 'Filter dropdown1', 'Filter dropdownButton0', 'Filter dropdownButton1']
+   |    |    |    |    |    | child_window(title="Filter dropdown", auto_id="DropDown", control_type="Button")
+   |    |    |    |    | 
+   |    |    |    |    | SplitButton - 'Date modified'    (L538, T148, R682, B173)
+   |    |    |    |    | ['Date modified', 'Date modifiedSplitButton', 'SplitButton3']
+   |    |    |    |    | child_window(title="Date modified", auto_id="System.DateModified", control_type="SplitButton")
+   |    |    |    |    |    | 
+   |    |    |    |    |    | Button - 'Filter dropdown'    (L666, T148, R681, B173)
+   |    |    |    |    |    | ['Button12', 'Filter dropdown2', 'Filter dropdownButton2']
+   |    |    |    |    |    | child_window(title="Filter dropdown", auto_id="DropDown", control_type="Button")
+   |    |    |    |    | 
+   |    |    |    |    | SplitButton - 'Type'    (L682, T148, R802, B173)
+   |    |    |    |    | ['Type', 'TypeSplitButton', 'SplitButton4']
+   |    |    |    |    | child_window(title="Type", auto_id="System.ItemTypeText", control_type="SplitButton")
+   |    |    |    |    |    | 
+   |    |    |    |    |    | Button - 'Filter dropdown'    (L786, T148, R801, B173)
+   |    |    |    |    |    | ['Button13', 'Filter dropdown3', 'Filter dropdownButton3']
+   |    |    |    |    |    | child_window(title="Filter dropdown", auto_id="DropDown", control_type="Button")
+   |    |    |    |    | 
+   |    |    |    |    | SplitButton - 'Size'    (L802, T148, R882, B173)
+   |    |    |    |    | ['Size', 'SizeSplitButton', 'SplitButton5']
+   |    |    |    |    | child_window(title="Size", auto_id="System.Size", control_type="SplitButton")
+   |    |    |    |    |    | 
+   |    |    |    |    |    | Button - 'Filter dropdown'    (L866, T148, R881, B173)
+   |    |    |    |    |    | ['Button14', 'Filter dropdown4', 'Filter dropdownButton4']
+   |    |    |    |    |    | child_window(title="Filter dropdown", auto_id="DropDown", control_type="Button")
+   |    |    |    | 
+   |    |    |    | ListItem - 'Visual Studio 18'    (L280, T179, R878, B203)
+   |    |    |    | ['Visual Studio 18', 'ListItem', 'Visual Studio 18ListItem']
+   |    |    |    | child_window(title="Visual Studio 18", auto_id="0", control_type="ListItem")
+   |    |    |    |    | 
+   |    |    |    |    | Edit - 'Name'    (L302, T182, R538, B201)
+   |    |    |    |    | ['Edit', 'Edit0', 'Edit1']
+   |    |    |    |    | child_window(title="Name", auto_id="System.ItemNameDisplay", control_type="Edit")
+   |    |    |    |    | 
+   |    |    |    |    | Edit - 'Date modified'    (L538, T182, R682, B201)
+   |    |    |    |    | ['Edit2']
+   |    |    |    |    | child_window(title="Date modified", auto_id="System.DateModified", control_type="Edit")
+   |    |    |    |    | 
+   |    |    |    |    | Edit - 'Type'    (L682, T182, R802, B201)
+   |    |    |    |    | ['Edit3']
+   |    |    |    |    | child_window(title="Type", auto_id="System.ItemTypeText", control_type="Edit")
+   |    |    |    |    | 
+   |    |    |    |    | Edit - 'Size'    (L802, T182, R882, B201)
+   |    |    |    |    | ['Edit4']
+   |    |    |    |    | child_window(title="Size", auto_id="System.Size", control_type="Edit")
+   |    | 
+   |    | TreeView - 'Application Controls'    (L0, T0, R0, B0)
+   |    | ['Application Controls', 'Application ControlsTreeView', 'TreeView2']
+   |    | child_window(title="Application Controls", auto_id="AppControlsModuleInner", control_type="Tree")
+   | 
+   | Static - 'File name:'    (L236, T435, R290, B450)
+   | ['File name:', 'File name:Static', 'Static', 'File name:0', 'File name:1', 'Static0', 'Static1']
+   | child_window(title="File name:", auto_id="1090", control_type="Text")
+   | 
+   | ComboBox - 'File name:'    (L295, T431, R498, B455)
+   | ['File name:2', 'ComboBox', 'File name:ComboBox', 'ComboBox0', 'ComboBox1']
+   | child_window(title="File name:", auto_id="1148", control_type="ComboBox")
+   |    | 
+   |    | Edit - 'File name:'    (L299, T436, R478, B451)
+   |    | ['Edit5', 'File name:Edit']
+   |    | child_window(title="File name:", auto_id="1148", control_type="Edit")
+   |    | 
+   |    | Button - 'Open'    (L482, T432, R497, B454)
+   |    | ['Button15', 'Open', 'OpenButton', 'Open0', 'Open1', 'OpenButton0', 'OpenButton1']
+   |    | child_window(title="Open", auto_id="DropDown", control_type="Button")
+   | 
+   | ComboBox - 'Files of type:'    (L510, T431, R698, B454)
+   | ['ComboBox2', 'Files of type:ComboBox', 'Files of type:', 'Files of type:0', 'Files of type:1']
+   | child_window(title="Files of type:", auto_id="1136", control_type="ComboBox")
+   |    | 
+   |    | Static - 'Files of type:'    (L3, T3, R168, B20)
+   |    | ['Files of type:Static', 'Static2', 'Files of type:2']
+   |    | child_window(title="Files of type:", control_type="Text")
+   |    | 
+   |    | Button - 'Open'    (L682, T432, R697, B453)
+   |    | ['Button16', 'Open2', 'OpenButton2']
+   |    | child_window(title="Open", auto_id="DropDown", control_type="Button")
+   | 
+   | Button - 'Open'    (L510, T460, R598, B486)
+   | ['Button17', 'Open3', 'OpenButton3']
+   | child_window(title="Open", auto_id="1", control_type="Button")
+   | 
+   | Button - 'Cancel'    (L610, T460, R698, B486)
+   | ['Button18', 'Cancel', 'CancelButton']
+   | child_window(title="Cancel", auto_id="2", control_type="Button")
+   | 
+   | Thumb - ''    (L698, T486, R715, B503)
+   | ['File name:Thumb', 'Thumb3']
+   | 
+   | Pane - ''    (L106, T62, R715, B117)
+   | ['Pane4']
+   | child_window(auto_id="40965", control_type="Pane")
+   |    | 
+   |    | Pane - ''    (L106, T71, R206, B105)
+   |    | ['Pane5']
+   |    |    | 
+   |    |    | Toolbar - 'Navigation buttons'    (L110, T73, R206, B105)
+   |    |    | ['Navigation buttons', 'Toolbar2', 'Navigation buttonsToolbar']
+   |    |    | child_window(title="Navigation buttons", control_type="ToolBar")
+   |    |    |    | 
+   |    |    |    | Button - 'Back (Alt + Left Arrow)'    (L110, T73, R145, B105)
+   |    |    |    | ['Button19', 'Back (Alt + Left Arrow)Button', 'Back (Alt + Left Arrow)']
+   |    |    |    | child_window(title="Back (Alt + Left Arrow)", control_type="Button")
+   |    |    |    | 
+   |    |    |    | Button - 'Forward (Alt + Right Arrow)'    (L145, T73, R180, B105)
+   |    |    |    | ['Button20', 'Forward (Alt + Right Arrow)', 'Forward (Alt + Right Arrow)Button']
+   |    |    |    | child_window(title="Forward (Alt + Right Arrow)", control_type="Button")
+   |    |    |    | 
+   |    |    |    | Button - 'Recent locations'    (L180, T73, R200, B105)
+   |    |    |    | ['Button21', 'Recent locationsButton', 'Recent locations']
+   |    |    |    | child_window(title="Recent locations", control_type="Button")
+   |    | 
+   |    | Pane - ''    (L206, T70, R242, B106)
+   |    | ['Pane6']
+   |    |    | 
+   |    |    | Toolbar - 'Up band'    (L206, T73, R242, B109)
+   |    |    | ['Toolbar3', 'Up band', 'Up bandToolbar']
+   |    |    | child_window(title="Up band", control_type="ToolBar")
+   |    |    |    | 
+   |    |    |    | Button - 'Up to "Desktop" (Alt + Up Arrow)'    (L206, T73, R239, B106)
+   |    |    |    | ['Button22', 'Up to "Desktop" (Alt + Up Arrow)', 'Up to "Desktop" (Alt + Up Arrow)Button']
+   |    |    |    | child_window(title="Up to "Desktop" (Alt + Up Arrow)", control_type="Button")
+   |    | 
+   |    | Pane - ''    (L242, T62, R490, B114)
+   |    | ['Pane7']
+   |    | child_window(auto_id="41477", control_type="Pane")
+   |    |    | 
+   |    |    | Progress - 'Loading'    (L244, T72, R488, B106)
+   |    |    | ['Progress', 'Loading', 'LoadingProgress']
+   |    |    | child_window(title="Loading", control_type="ProgressBar")
+   |    |    |    | 
+   |    |    |    | Pane - ''    (L244, T72, R420, B106)
+   |    |    |    | ['Pane8']
+   |    |    |    |    | 
+   |    |    |    |    | Toolbar - 'Address: Documents'    (L250, T72, R420, B106)
+   |    |    |    |    | ['Address: Documents', 'Toolbar4', 'Address: DocumentsToolbar']
+   |    |    |    |    | child_window(title="Address: Documents", auto_id="1001", control_type="ToolBar")
+   |    |    |    |    |    | 
+   |    |    |    |    |    | SplitButton - 'All locations'    (L250, T72, R285, B105)
+   |    |    |    |    |    | ['All locations', 'All locationsSplitButton', 'SplitButton6']
+   |    |    |    |    |    | child_window(title="All locations", control_type="SplitButton")
+   |    |    |    |    |    | 
+   |    |    |    |    |    | SplitButton - 'Documents'    (L285, T72, R369, B105)
+   |    |    |    |    |    | ['Documents', 'DocumentsSplitButton', 'SplitButton7']
+   |    |    |    |    |    | child_window(title="Documents", control_type="SplitButton")
+   |    |    |    | 
+   |    |    |    | Toolbar - 'Address band'    (L420, T72, R488, B106)
+   |    |    |    | ['Toolbar5', 'Address band', 'Address bandToolbar']
+   |    |    |    | child_window(title="Address band", control_type="ToolBar")
+   |    |    |    |    | 
+   |    |    |    |    | Button - 'Previous Locations'    (L420, T72, R454, B106)
+   |    |    |    |    | ['Button23', 'Previous Locations', 'Previous LocationsButton']
+   |    |    |    |    | child_window(title="Previous Locations", control_type="Button")
+   |    |    |    |    | 
+   |    |    |    |    | Button - 'Refresh "Documents" (F5)'    (L454, T72, R488, B106)
+   |    |    |    |    | ['Button24', 'Refresh "Documents" (F5)', 'Refresh "Documents" (F5)Button']
+   |    |    |    |    | child_window(title="Refresh "Documents" (F5)", control_type="Button")
+   |    | 
+   |    | Pane - ''    (L500, T68, R704, B108)
+   |    | ['Pane9']
+   |    |    | 
+   |    |    | Pane - ''    (L500, T71, R704, B107)
+   |    |    | ['Pane10']
+   |    |    |    | 
+   |    |    |    | Pane - ''    (L505, T71, R699, B107)
+   |    |    |    | ['Pane11']
+   |    |    |    |    | 
+   |    |    |    |    | Edit - '\r'    (L507, T81, R665, B96)
+   |    |    |    |    | ['Edit6']
+   |    |    |    |    | child_window(title="\r", auto_id="SearchEditBox", control_type="Edit")
+   |    |    |    |    | 
+   |    |    |    |    | Button - 'Search'    (L669, T71, R697, B107)
+   |    |    |    |    | ['Button25', 'SearchButton', 'Search']
+   |    |    |    |    | child_window(title="Search", auto_id="SearchBoxSearchButton", control_type="Button")
+   | 
+   | TitleBar - ''    (L106, T34, R715, B62)
+   | ['TitleBar']
+   |    | 
+   |    | Button - 'Close'    (L682, T32, R716, B62)
+   |    | ['Button26', 'CloseButton', 'Close']
+   |    | child_window(title="Close", control_type="Button")

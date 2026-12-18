@@ -1,0 +1,72 @@
+Control Identifiers:
+
+Dialog - 'Convert PDF'    (L90, T0, R950, B720)
+['Dialog', 'Convert PDF', 'Convert PDFDialog']
+child_window(title="Convert PDF", control_type="Window")
+   | 
+   | Pane - 'panel'    (L98, T31, R942, B712)
+   | ['Pane', 'panelPane', 'panel']
+   | child_window(title="panel", auto_id="-31945", control_type="Pane")
+   |    | 
+   |    | Static - ''    (L110, T389, R930, B423)
+   |    | ['OCR modelStatic', 'Static', 'Static0', 'Static1', 'OCR modelStatic0', 'OCR modelStatic1']
+   |    | child_window(auto_id="-31944", control_type="Text")
+   |    | 
+   |    | Static - 'Convert PDF. Choose a PDF, then press Convert. Menu bar: Convert PDF,\nTools, Help.'    (L110, T43, R930, B90)
+   |    | ['Convert PDF. Choose a PDF, then press Convert. Menu bar: Convert PDF,\nTools, Help.', 'Convert PDF. Choose a PDF, then press Convert. Menu bar: Convert PDF,\nTools, Help.Static', 'Static2']
+   |    | child_window(title="Convert PDF. Choose a PDF, then press Convert. Menu bar: Convert PDF,\nTools, Help.", auto_id="-31943", control_type="Text")
+   |    | 
+   |    | Button - 'Open a PDF to convert  (Ctrl+O)'    (L110, T102, R930, B146)
+   |    | ['Button', 'Open a PDF to convert  (Ctrl+O)', 'Open a PDF to convert  (Ctrl+O)Button', 'Button0', 'Button1']
+   |    | child_window(title="Open a PDF to convert  (Ctrl+O)", auto_id="-31942", control_type="Button")
+   |    | 
+   |    | Button - 'Multiple PDF select  (Ctrl+Shift+O)'    (L110, T158, R930, B202)
+   |    | ['Button2', 'Multiple PDF select  (Ctrl+Shift+O)Button', 'Multiple PDF select  (Ctrl+Shift+O)']
+   |    | child_window(title="Multiple PDF select  (Ctrl+Shift+O)", auto_id="-31941", control_type="Button")
+   |    | 
+   |    | Static - 'OCR model'    (L110, T214, R172, B230)
+   |    | ['OCR modelStatic2', 'OCR model', 'Static3', 'OCR model0', 'OCR model1']
+   |    | child_window(title="OCR model", auto_id="-31938", control_type="Text")
+   |    | 
+   |    | ComboBox - 'OCR model'    (L110, T230, R930, B253)
+   |    | ['ComboBox', 'OCR modelComboBox', 'OCR model2']
+   |    | child_window(title="OCR model", auto_id="-31937", control_type="ComboBox")
+   |    |    | 
+   |    |    | Static - 'OCR model'    (L3, T3, R800, B20)
+   |    |    | ['OCR modelStatic3', 'OCR model3', 'Static4']
+   |    |    | child_window(title="OCR model", control_type="Text")
+   |    |    | 
+   |    |    | Button - 'Open'    (L914, T231, R929, B252)
+   |    |    | ['Button3', 'Open', 'OpenButton']
+   |    |    | child_window(title="Open", auto_id="DropDown", control_type="Button")
+   |    | 
+   |    | Button - 'Convert  (Ctrl+Enter)'    (L110, T265, R930, B309)
+   |    | ['Button4', 'Convert  (Ctrl+Enter)', 'Convert  (Ctrl+Enter)Button']
+   |    | child_window(title="Convert  (Ctrl+Enter)", auto_id="-31936", control_type="Button")
+   |    | 
+   |    | Button - 'Listen  (Ctrl+L)'    (L110, T321, R930, B365)
+   |    | ['Button5', 'Listen  (Ctrl+L)Button', 'Listen  (Ctrl+L)']
+   |    | child_window(title="Listen  (Ctrl+L)", auto_id="-31935", control_type="Button")
+   | 
+   | TitleBar - ''    (L114, T3, R942, B31)
+   | ['TitleBar']
+   |    | 
+   |    | Menu - 'System'    (L98, T8, R120, B30)
+   |    | ['System', 'SystemMenu', 'Menu', 'System0', 'System1']
+   |    | child_window(title="System", auto_id="MenuBar", control_type="MenuBar")
+   |    |    | 
+   |    |    | MenuItem - 'System'    (L98, T8, R120, B30)
+   |    |    | ['MenuItem', 'System2', 'SystemMenuItem']
+   |    |    | child_window(title="System", control_type="MenuItem")
+   |    | 
+   |    | Button - 'Minimize'    (L803, T1, R850, B31)
+   |    | ['Button6', 'Minimize', 'MinimizeButton']
+   |    | child_window(title="Minimize", control_type="Button")
+   |    | 
+   |    | Button - 'Maximize'    (L850, T1, R896, B31)
+   |    | ['Button7', 'MaximizeButton', 'Maximize']
+   |    | child_window(title="Maximize", control_type="Button")
+   |    | 
+   |    | Button - 'Close'    (L896, T1, R943, B31)
+   |    | ['Button8', 'CloseButton', 'Close']
+   |    | child_window(title="Close", control_type="Button")

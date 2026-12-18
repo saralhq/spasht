@@ -1,0 +1,88 @@
+Control Identifiers:
+
+Dialog - 'Spasht — Download Models'    (L0, T0, R1040, B788)
+['Dialog', 'Spasht — Download Models', 'Spasht — Download ModelsDialog']
+child_window(title="Spasht — Download Models", control_type="Window")
+   | 
+   | Pane - ''    (L8, T51, R1032, B748)
+   | ['Pane', 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.Pane', 'Pane0', 'Pane1']
+   | child_window(auto_id="-31975", control_type="Pane")
+   |    | 
+   |    | Pane - 'panel'    (L8, T51, R1032, B748)
+   |    | ['Pane2', 'panelPane', 'panel']
+   |    | child_window(title="panel", auto_id="-31965", control_type="Pane")
+   |    |    | 
+   |    |    | Static - ''    (L20, T365, R1020, B399)
+   |    |    | ['Static', 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.Static', 'Static0', 'Static1', 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.Static0', 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.Static1']
+   |    |    | child_window(auto_id="-31964", control_type="Text")
+   |    |    | 
+   |    |    | Static - 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.'    (L20, T63, R1020, B133)
+   |    |    | ['Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.', 'Static2', 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.Static2', 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.0', 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.1']
+   |    |    | child_window(title="Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.", auto_id="-31963", control_type="Text")
+   |    |    | 
+   |    |    | ListBox - 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.'    (L20, T145, R1020, B285)
+   |    |    | ['ListBox', 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.2', 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.ListBox']
+   |    |    | child_window(title="Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.", auto_id="-31962", control_type="List")
+   |    |    |    | 
+   |    |    |    | ListItem - 'Indra OCR. Not installed. 89 megabytes.'    (L22, T147, R1018, B162)
+   |    |    |    | ['Indra OCR. Not installed. 89 megabytes.ListItem', 'Indra OCR. Not installed. 89 megabytes.', 'ListItem', 'ListItem0', 'ListItem1']
+   |    |    |    | child_window(title="Indra OCR. Not installed. 89 megabytes.", control_type="ListItem")
+   |    |    |    | 
+   |    |    |    | ListItem - 'Supertonic 3. Not installed. 398 megabytes.'    (L22, T162, R1018, B177)
+   |    |    |    | ['Supertonic 3. Not installed. 398 megabytes.', 'Supertonic 3. Not installed. 398 megabytes.ListItem', 'ListItem2']
+   |    |    |    | child_window(title="Supertonic 3. Not installed. 398 megabytes.", control_type="ListItem")
+   |    |    |    | 
+   |    |    |    | ListItem - 'More models and features coming soon'    (L22, T177, R1018, B192)
+   |    |    |    | ['More models and features coming soon', 'More models and features coming soonListItem', 'ListItem3']
+   |    |    |    | child_window(title="More models and features coming soon", control_type="ListItem")
+   |    |    | 
+   |    |    | Button - 'Download Model'    (L20, T297, R169, B341)
+   |    |    | ['Button', 'Download ModelButton', 'Download Model', 'Button0', 'Button1']
+   |    |    | child_window(title="Download Model", auto_id="-31961", control_type="Button")
+   |    |    | 
+   |    |    | Button - 'About'    (L177, T297, R252, B341)
+   |    |    | ['Button2', 'About', 'AboutButton']
+   |    |    | child_window(title="About", auto_id="-31960", control_type="Button")
+   | 
+   | Static - ''    (L16, T756, R1024, B772)
+   | ['Static3', 'Download Models. Each model is downloaded once and then works\noffline. Press Enter on a model to download it. Menu bar: Application,\nTools, Help.Static3']
+   | child_window(auto_id="-31974", control_type="Text")
+   | 
+   | TitleBar - ''    (L24, T3, R1032, B31)
+   | ['TitleBar']
+   |    | 
+   |    | Menu - 'System'    (L8, T8, R30, B30)
+   |    | ['System', 'SystemMenu', 'Menu', 'System0', 'System1', 'Menu0', 'Menu1']
+   |    | child_window(title="System", auto_id="MenuBar", control_type="MenuBar")
+   |    |    | 
+   |    |    | MenuItem - 'System'    (L8, T8, R30, B30)
+   |    |    | ['MenuItem', 'System2', 'SystemMenuItem', 'MenuItem0', 'MenuItem1']
+   |    |    | child_window(title="System", control_type="MenuItem")
+   |    | 
+   |    | Button - 'Minimize'    (L893, T1, R940, B31)
+   |    | ['Button3', 'Minimize', 'MinimizeButton']
+   |    | child_window(title="Minimize", control_type="Button")
+   |    | 
+   |    | Button - 'Maximize'    (L940, T1, R986, B31)
+   |    | ['Button4', 'MaximizeButton', 'Maximize']
+   |    | child_window(title="Maximize", control_type="Button")
+   |    | 
+   |    | Button - 'Close'    (L986, T1, R1033, B31)
+   |    | ['Button5', 'CloseButton', 'Close']
+   |    | child_window(title="Close", control_type="Button")
+   | 
+   | Menu - 'Application'    (L8, T31, R1032, B50)
+   | ['ApplicationMenu', 'Menu2', 'Application', 'Application0', 'Application1']
+   | child_window(title="Application", auto_id="MenuBar", control_type="MenuBar")
+   |    | 
+   |    | MenuItem - 'Application'    (L8, T31, R83, B50)
+   |    | ['MenuItem2', 'ApplicationMenuItem', 'Application2']
+   |    | child_window(title="Application", control_type="MenuItem")
+   |    | 
+   |    | MenuItem - 'Tools'    (L83, T31, R125, B50)
+   |    | ['ToolsMenuItem', 'MenuItem3', 'Tools']
+   |    | child_window(title="Tools", control_type="MenuItem")
+   |    | 
+   |    | MenuItem - 'Help'    (L125, T31, R164, B50)
+   |    | ['HelpMenuItem', 'MenuItem4', 'Help']
+   |    | child_window(title="Help", control_type="MenuItem")

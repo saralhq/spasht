@@ -1,0 +1,80 @@
+Control Identifiers:
+
+Dialog - 'Spasht'    (L0, T0, R1040, B788)
+['Dialog', 'SpashtDialog', 'Spasht']
+child_window(title="Spasht", control_type="Window")
+   | 
+   | Pane - ''    (L8, T51, R1032, B748)
+   | ['Pane', 'Spasht home. Menu bar: Application, Tools, Help. Press Alt for the menu\nbar. Press F1 for all shortcuts.Pane', 'Pane0', 'Pane1']
+   | child_window(auto_id="-31975", control_type="Pane")
+   |    | 
+   |    | Pane - 'panel'    (L8, T51, R1032, B748)
+   |    | ['Pane2', 'panelPane', 'panel']
+   |    | child_window(title="panel", auto_id="-31972", control_type="Pane")
+   |    |    | 
+   |    |    | Static - 'Supertonic 3 is not installed. Open Download Models to install it.'    (L20, T330, R1020, B364)
+   |    |    | ['Supertonic 3 is not installed. Open Download Models to install it.Static', 'Supertonic 3 is not installed. Open Download Models to install it.', 'Static', 'Static0', 'Static1', 'Supertonic 3 is not installed. Open Download Models to install it.Static0', 'Supertonic 3 is not installed. Open Download Models to install it.Static1', 'Supertonic 3 is not installed. Open Download Models to install it.0', 'Supertonic 3 is not installed. Open Download Models to install it.1']
+   |    |    | child_window(title="Supertonic 3 is not installed. Open Download Models to install it.", auto_id="-31971", control_type="Text")
+   |    |    | 
+   |    |    | Static - 'Spasht home. Menu bar: Application, Tools, Help. Press Alt for the menu\nbar. Press F1 for all shortcuts.'    (L20, T63, R1020, B110)
+   |    |    | ['Static2', 'Spasht home. Menu bar: Application, Tools, Help. Press Alt for the menu\nbar. Press F1 for all shortcuts.', 'Spasht home. Menu bar: Application, Tools, Help. Press Alt for the menu\nbar. Press F1 for all shortcuts.Static']
+   |    |    | child_window(title="Spasht home. Menu bar: Application, Tools, Help. Press Alt for the menu\nbar. Press F1 for all shortcuts.", auto_id="-31970", control_type="Text")
+   |    |    | 
+   |    |    | Button - 'Convert PDF  (Alt+1)'    (L20, T122, R1020, B166)
+   |    |    | ['Button', 'Convert PDF  (Alt+1)', 'Convert PDF  (Alt+1)Button', 'Button0', 'Button1']
+   |    |    | child_window(title="Convert PDF  (Alt+1)", auto_id="-31969", control_type="Button")
+   |    |    | 
+   |    |    | Button - 'Convert your text into natural voice  (Alt+2)'    (L20, T178, R1020, B222)
+   |    |    | ['Button2', 'Convert your text into natural voice  (Alt+2)', 'Convert your text into natural voice  (Alt+2)Button']
+   |    |    | child_window(title="Convert your text into natural voice  (Alt+2)", auto_id="-31968", control_type="Button")
+   |    |    | 
+   |    |    | Button - 'Download Models  (Alt+3)'    (L20, T234, R1020, B278)
+   |    |    | ['Button3', 'Download Models  (Alt+3)Button', 'Download Models  (Alt+3)']
+   |    |    | child_window(title="Download Models  (Alt+3)", auto_id="-31967", control_type="Button")
+   |    |    | 
+   |    |    | Static - 'Press Alt for the menu bar. Press F1 for all shortcuts. Tab moves through the buttons on this page.'    (L20, T290, R536, B306)
+   |    |    | ['Press Alt for the menu bar. Press F1 for all shortcuts. Tab moves through the buttons on this page.Static', 'Press Alt for the menu bar. Press F1 for all shortcuts. Tab moves through the buttons on this page.', 'Static3']
+   |    |    | child_window(title="Press Alt for the menu bar. Press F1 for all shortcuts. Tab moves through the buttons on this page.", auto_id="-31966", control_type="Text")
+   | 
+   | Static - 'Supertonic 3 is not installed. Open Download Models to install it.'    (L16, T756, R1024, B772)
+   | ['Supertonic 3 is not installed. Open Download Models to install it.Static2', 'Supertonic 3 is not installed. Open Download Models to install it.2', 'Static4']
+   | child_window(title="Supertonic 3 is not installed. Open Download Models to install it.", auto_id="-31974", control_type="Text")
+   | 
+   | TitleBar - ''    (L24, T3, R1032, B31)
+   | ['TitleBar']
+   |    | 
+   |    | Menu - 'System'    (L8, T8, R30, B30)
+   |    | ['System', 'SystemMenu', 'Menu', 'System0', 'System1', 'Menu0', 'Menu1']
+   |    | child_window(title="System", auto_id="MenuBar", control_type="MenuBar")
+   |    |    | 
+   |    |    | MenuItem - 'System'    (L8, T8, R30, B30)
+   |    |    | ['MenuItem', 'System2', 'SystemMenuItem', 'MenuItem0', 'MenuItem1']
+   |    |    | child_window(title="System", control_type="MenuItem")
+   |    | 
+   |    | Button - 'Minimize'    (L893, T1, R940, B31)
+   |    | ['Button4', 'Minimize', 'MinimizeButton']
+   |    | child_window(title="Minimize", control_type="Button")
+   |    | 
+   |    | Button - 'Maximize'    (L940, T1, R986, B31)
+   |    | ['Button5', 'MaximizeButton', 'Maximize']
+   |    | child_window(title="Maximize", control_type="Button")
+   |    | 
+   |    | Button - 'Close'    (L986, T1, R1033, B31)
+   |    | ['Button6', 'CloseButton', 'Close']
+   |    | child_window(title="Close", control_type="Button")
+   | 
+   | Menu - 'Application'    (L8, T31, R1032, B50)
+   | ['ApplicationMenu', 'Menu2', 'Application', 'Application0', 'Application1']
+   | child_window(title="Application", auto_id="MenuBar", control_type="MenuBar")
+   |    | 
+   |    | MenuItem - 'Application'    (L8, T31, R83, B50)
+   |    | ['MenuItem2', 'ApplicationMenuItem', 'Application2']
+   |    | child_window(title="Application", control_type="MenuItem")
+   |    | 
+   |    | MenuItem - 'Tools'    (L83, T31, R125, B50)
+   |    | ['ToolsMenuItem', 'MenuItem3', 'Tools']
+   |    | child_window(title="Tools", control_type="MenuItem")
+   |    | 
+   |    | MenuItem - 'Help'    (L125, T31, R164, B50)
+   |    | ['HelpMenuItem', 'MenuItem4', 'Help']
+   |    | child_window(title="Help", control_type="MenuItem")

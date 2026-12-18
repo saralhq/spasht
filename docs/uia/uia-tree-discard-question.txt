@@ -1,0 +1,20 @@
+Control Identifiers:
+
+Dialog - 'Discard this?'    (L270, T266, R754, B391)
+['Dialog', 'Discard this?', 'Discard this?Dialog']
+child_window(title="Discard this?", control_type="Window")
+   | 
+   | Static - 'Do you really want to discard this? What you have typed or chosen here will be lost.'    (L288, T312, R736, B327)
+   | ['Do you really want to discard this? What you have typed or chosen here will be lost.', 'Do you really want to discard this? What you have typed or chosen here will be lost.Static', 'Static']
+   | child_window(title="Do you really want to discard this? What you have typed or chosen here will be lost.", auto_id="ContentText", control_type="Text")
+   | 
+   | Button - 'Discard'    (L580, T351, R655, B374)
+   | ['Button', 'DiscardButton', 'Discard', 'Button0', 'Button1']
+   | child_window(title="Discard", auto_id="CommandButton_6", control_type="Button")
+   | 
+   | Button - 'Keep it'    (L661, T351, R736, B374)
+   | ['Button2', 'Keep it', 'Keep itButton']
+   | child_window(title="Keep it", auto_id="CommandButton_7", control_type="Button")
+   | 
+   | TitleBar - ''    (L278, T269, R746, B297)
+   | ['TitleBar']

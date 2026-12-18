@@ -1,0 +1,14 @@
+{
+  "ocr_model": "indra-ocr",
+  "dpi": 200,
+  "mode": "auto",
+  "threads": 1,
+  "speed": 1.0,
+  "steps": 8,
+  "language": "",
+  "voice": "Meera",
+  "check_updates": true,
+  "output_dir": "C:\\Users\\runneradmin\\Downloads\\Spasht",
+  "keep_furniture": false,
+  "seen_version": "1.1.0"
+}
