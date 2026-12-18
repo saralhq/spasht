@@ -1,0 +1,93 @@
+name: audit-1.1-seven-bugs
+
+# The same audit that measured the seven bugs, run again on the branch that
+# fixes them, so every before-and-after number comes from the same script.
+# Two jobs, because the page builder needs a Devanagari font and a Windows
+# runner has none: the fixtures and the Chrome-printed digital page are measured
+# here instead, exactly as they were before.
+# Started by a push to this branch; a workflow that is not on the default branch
+# cannot be started by hand from the Actions page.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - fix/1.1-seven-bugs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-1.1-seven-bugs
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: convert, score and speak on Windows
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install what the app ships with, plus the test tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest pillow
+
+      - name: The versions this run used
+        run: |
+          python -c "import sys, indra_ocr, supertonic, soundfile, lameenc, docx, pypdfium2; print(sys.version); print('indra-ocr', indra_ocr.__version__)"
+
+      - name: The app's own tests
+        continue-on-error: true
+        run: python -m pytest tests -q
+
+      - name: Build the corpus, convert it, score it, speak it
+        run: python audit/audit_ci.py
+
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-evidence
+          path: |
+            audit/out/report.json
+            audit/out/summary.md
+            audit/out/*.docx
+            audit/out/*.md
+            audit/out/*.wav
+            audit/out/*.mp3
+          if-no-files-found: warn
+
+  digital:
+    name: the digital page and its table
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install the runtime and Pillow
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pillow
+
+      - name: The digital page, the table, the fonts this runner has
+        run: python audit/audit_digital.py
