@@ -1,0 +1,3 @@
+started: 2026-12-18T16:09:54.7192147+00:00, empty cache at C:\tmp\guard\hf
+  10s  models in the cache: 85 MB
+exit code: 0
