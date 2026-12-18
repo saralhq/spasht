@@ -232,7 +232,12 @@ class Session:
                 seen = win32_windows(self.process.pid)
             except Exception as exc:  # noqa: BLE001
                 raise Failed("could not list this process's windows: %s" % exc)
-            match = next((row for row in seen if WINDOW_TITLE in (row["title"] or "")), None)
+            # The window itself, not something with the name in its title: a
+            # GDI+ hook window is called "GDI+ Window (Spasht.exe)" and is never
+            # visible, and matching it made this test read the wrong window.
+            match = next((row for row in seen
+                          if (row["title"] or "").strip() == WINDOW_TITLE
+                          and row["visible"]), None)
             if match is not None:
                 self.main_hwnd = match["hwnd"]
                 self.window = self.desktop.window(handle=match["hwnd"])
@@ -251,8 +256,8 @@ class Session:
                 self.record("UI Automation reads the window's name", WINDOW_TITLE, said)
                 return
             time.sleep(1.0)
-        raise Failed("no window titled %r appeared within %d seconds. This process "
-                     "made these windows:\n%s%s"
+        raise Failed("no visible window titled exactly %r appeared within %d seconds. "
+                     "This process made these windows:\n%s%s"
                      % (WINDOW_TITLE, timeout, window_table(seen) or "  (none)", self.log_tail()))
 
     def record(self, name, expected, actual, ok=True):
