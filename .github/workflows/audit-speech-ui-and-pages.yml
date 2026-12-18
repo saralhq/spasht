@@ -110,7 +110,7 @@ jobs:
 
       - name: Before and after, page by page
         shell: bash
-        run: python audit/audit_pages.py --compare audit/out/pages-before.json audit/out/pages-after.json
+        run: python audit/audit_pages.py --compare ../before/audit/out/pages-before.json audit/out/pages-after.json
 
       - name: Keep the evidence
         if: always()
@@ -118,7 +118,7 @@ jobs:
         with:
           name: pages-evidence
           path: |
-            audit/out/pages-before.json
             audit/out/pages-after.json
+            ../before/audit/out/pages-before.json
             audit/out/*.md
           if-no-files-found: warn
