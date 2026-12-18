@@ -16,9 +16,10 @@ soundfile==0.14.0
 # LGPL-3.0-or-later: the module ships as its own file in the bundle, so it stays
 # replaceable, and THIRD_PARTY.md carries the notice.
 lameenc==1.9.0
-# No package for NVDA's controller client: the app loads
-# nvdaControllerClient64.dll at run time, from beside the exe or from NVDA's
-# own folder, and falls back to its own voice when it is not there.  See
-# pdf_to_accessible_docx/speech.py and packaging/spasht.spec.
+# No pip package brings the NVDA controller client: the build puts
+# nvdaControllerClient64.dll beside the exe when packaging/nvdaControllerClient64.dll
+# is present, and the app asks NVDA to speak only when the DLL loads.  See
+# packaging/spasht.spec.  The speech models are not pip packages either: they are
+# downloaded on first use and cached, so they are not listed here.
 # huggingface-hub pulls filelock in; 4.1.0 has advisories, so it is held up here.
 filelock>=4.5.0
