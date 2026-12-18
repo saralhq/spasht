@@ -1152,8 +1152,9 @@ def phase_whats_new(session):
     session.assert_that("the notes are readable without a network", "a body of text",
                         len(text) > 200, "%d characters" % len(text))
     session.dump(window, "whats-new")
+    # Escape goes back to the home page, not to whatever page was open before.
     window.type_keys("{ESC}", pause=0.05)
-    page_title(session, "Download Models")
+    page_title(session, "Spasht")
 
 
 def phase_updates(session):
