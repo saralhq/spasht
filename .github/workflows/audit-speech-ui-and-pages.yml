@@ -1,0 +1,114 @@
+name: audit-speech-ui-and-pages
+
+# Two questions, both asked on Windows because that is where the window and
+# wxPython are:
+#
+# 1. after a voice is chosen and Generate is pressed on the real Text to voice
+#    page, is an audio file really written?  And what happens with an empty
+#    box, with Generate pressed twice, and with the window closed in the middle
+#    of a generation.
+# 2. for every page of every file in the audit corpus, which path was taken -
+#    the page's own text layer or OCR from its picture - and what did the page
+#    say, compared with fb9fbec, the commit the seven fixes started from.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - audit/1.1-speech-ui-and-pages
+
+permissions:
+  contents: read
+
+jobs:
+  speech-ui:
+    name: press Generate on the real page
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install the app's own requirements, plus the window driver
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pywinauto pillow
+
+      - name: The versions this run used
+        run: |
+          python -c "import sys, wx, pywinauto; print(sys.version); print('wx', wx.version()); print('pywinauto', pywinauto.__version__)"
+
+      - name: Press Generate and look at the file
+        run: python audit/audit_speech_ui.py
+
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: speech-ui-evidence
+          path: |
+            audit/out/speech-ui/**
+          if-no-files-found: warn
+
+  pages:
+    name: every page, its path and its text, before and after
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install what the app ships with, plus Pillow for the fixtures
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pillow
+
+      - name: Build the pages once, so both runs read the same files
+        run: python -c "import sys; sys.path.insert(0, 'audit'); import audit_ci; audit_ci.build_corpus()"
+
+      - name: After the fix, page by page
+        run: python audit/audit_pages.py --label after --json audit/out/pages-after.json
+
+      - name: Before the fix (fb9fbec), on the same pages
+        shell: bash
+        run: |
+          set -e
+          git worktree add ../before fb9fbec
+          cp audit/audit_pages.py ../before/audit/audit_pages.py
+          mkdir -p ../before/audit/corpus
+          cp -r audit/corpus/. ../before/audit/corpus/
+          cd ../before
+          python audit/audit_pages.py --label before --no-build --json audit/out/pages-before.json
+
+      - name: Before and after, page by page
+        shell: bash
+        run: python audit/audit_pages.py --compare audit/out/pages-before.json audit/out/pages-after.json
+
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pages-evidence
+          path: |
+            audit/out/pages-before.json
+            audit/out/pages-after.json
+            audit/out/*.md
+          if-no-files-found: warn
