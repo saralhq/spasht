@@ -1026,7 +1026,12 @@ def phase_models(session):
     session.assert_that("an installed row offers Delete Model", "Delete Model",
                         any(name.lower().startswith("delete model") for name in names), names)
     try:
-        lists[0].click_input()
+        # A click lands in the middle of the list, which is its last row, and
+        # the last row says "coming soon" and hides both buttons.  Start from
+        # the first row, then step down once.
+        lists[0].set_focus()
+        lists[0].type_keys("{HOME}", pause=0.05)
+        time.sleep(0.4)
         lists[0].type_keys("{DOWN}", pause=0.05)
         time.sleep(0.8)
     except Exception as exc:  # noqa: BLE001
