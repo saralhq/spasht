@@ -36,11 +36,11 @@ def _named(control):
     return name, help_text
 
 
-def _check(window, where, defects):
+def _check(window, where, defects, only_shown=True):
     for control in _walk(window):
         if not isinstance(control, (wx.Control, wx.TextCtrl, wx.ListBox, wx.Gauge)):
             continue
-        if not control.IsShown():
+        if only_shown and not control.IsShown():
             continue
         if not control.AcceptsFocus():
             continue
@@ -62,6 +62,10 @@ def test_every_control_on_every_page_has_a_name_and_a_description(monkeypatch):
         for name, page in frame.pages.items():
             frame.show_page(name)
             _check(page, name, defects)
+        # The two pages that open in a window of their own are not on screen
+        # here, so their controls are checked whether or not they are shown.
+        for name in ("Convert PDF", "Text to voice"):
+            _check(frame.job_window(name).page, name, defects, only_shown=False)
     finally:
         frame.shutdown()
     assert not defects, "\n".join(defects)
@@ -130,8 +134,7 @@ def test_the_text_to_voice_page_goes_text_then_voice_then_language_then_generate
     _app = wx.GetApp() or wx.App(False)  # one App for the whole process
     frame = MainFrame()
     try:
-        frame.show_page("Text to voice")
-        page = frame.pages["Text to voice"]
+        page = frame.job_window("Text to voice").page
         page.Layout()
         order = [page.text, page.voice, page.language, page.generate_button, page.play_button]
         heights = [control.GetPosition().y for control in order]

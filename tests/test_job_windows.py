@@ -35,34 +35,40 @@ def _frame(monkeypatch):
     from pdf_to_accessible_docx.gui import MainFrame
 
     _app = wx.GetApp() or wx.App(False)  # one App for the whole process
+    # Nothing is shown here on purpose.  A window is made, and what it does is
+    # checked; whether Windows puts it on the desktop, and what a screen reader
+    # says when it does, is the UI Automation run's job on a real desktop, not
+    # a headless test's.
     return MainFrame()
 
 
 # ------------------------------------------------------------------ windows
-def test_each_job_opens_in_a_window_of_its_own(monkeypatch):
+def test_each_job_has_a_window_of_its_own(monkeypatch):
     """The input is a window, not a panel in the main window."""
     frame = _frame(monkeypatch)
     try:
         for name, attribute in (("Convert PDF", "convert_window"),
                                 ("Text to voice", "speech_window")):
-            window = getattr(frame, attribute)
-            assert not window.IsShown(), "%s is on screen before it is asked for" % name
-            frame.show_page(name)
-            assert window.IsShown(), "%s did not open" % name
+            assert getattr(frame, attribute) is None, "%s exists before it is asked for" % name
+            window = frame.job_window(name)
+            assert isinstance(window, wx.Frame)
+            assert window.GetTitle() == name
             assert frame.pages[name] is window.page
             assert window.page.GetParent() is window
             # The main window keeps its own pages: the job did not replace them.
             assert frame.current_page is frame.pages["Home"]
+            assert not window.IsShown(), "a job window is not put on screen by making it"
     finally:
         frame.shutdown()
 
 
-def test_the_main_window_is_never_disabled_by_a_job(monkeypatch):
+def test_a_job_window_is_a_frame_and_not_a_dialog(monkeypatch):
+    """A dialog would hold the main window; a frame leaves it usable."""
     frame = _frame(monkeypatch)
     try:
-        frame.Show()
-        frame.show_page("Text to voice")
-        assert frame.speech_window.page.IsShown()
+        window = frame.job_window("Text to voice")
+        assert isinstance(window, wx.Frame)
+        assert not isinstance(window, wx.Dialog)
         assert frame.IsEnabled(), "the main window was disabled by a job window"
     finally:
         frame.shutdown()
@@ -78,8 +84,7 @@ def test_an_input_window_with_nothing_in_it_closes_without_a_question(monkeypatc
     monkeypatch.setattr(job_windows, "confirm", asked)
     frame = _frame(monkeypatch)
     try:
-        window = frame.speech_window
-        frame.show_page("Text to voice")
+        window = frame.job_window("Text to voice")
         assert window.ask_to_close() is True
         assert frame.speech_window is None, "the closed window was not forgotten"
     finally:
@@ -94,8 +99,7 @@ def test_escape_asks_before_it_discards_a_typed_text(monkeypatch):
                         lambda *_args, **_kwargs: answer["yes"])
     frame = _frame(monkeypatch)
     try:
-        window = frame.speech_window
-        frame.show_page("Text to voice")
+        window = frame.job_window("Text to voice")
         window.page.text.SetValue("a paragraph that is worth keeping")
         assert window.has_input()
 
@@ -118,8 +122,7 @@ def test_escape_asks_before_it_discards_a_chosen_pdf(monkeypatch):
                         lambda *_args, **_kwargs: answer["yes"])
     frame = _frame(monkeypatch)
     try:
-        window = frame.convert_window
-        frame.show_page("Convert PDF")
+        window = frame.job_window("Convert PDF")
         window.page.files = [Path("/tmp/a-book.pdf")]
         window.page._set_state()
         assert window.has_input()
@@ -181,9 +184,7 @@ def test_nothing_in_the_app_answers_to_backspace():
 def test_a_conversion_that_worked_comes_back_with_an_empty_list(monkeypatch):
     frame = _frame(monkeypatch)
     try:
-        frame.Show()
-        frame.show_page("Convert PDF")
-        page = frame.pages["Convert PDF"]
+        page = frame.job_window("Convert PDF").page
         page.files = [Path("/tmp/a-book.pdf")]
         page._set_state()
         page.reset_after_job(done=True)
@@ -196,9 +197,7 @@ def test_a_conversion_that_worked_comes_back_with_an_empty_list(monkeypatch):
 def test_a_conversion_that_failed_keeps_its_pdfs(monkeypatch):
     frame = _frame(monkeypatch)
     try:
-        frame.Show()
-        frame.show_page("Convert PDF")
-        page = frame.pages["Convert PDF"]
+        page = frame.job_window("Convert PDF").page
         page.files = [Path("/tmp/a-book.pdf")]
         page._set_state()
         page.reset_after_job(done=False)
@@ -216,9 +215,7 @@ def test_the_text_box_comes_back_empty_and_the_audio_stays(monkeypatch):
     """
     frame = _frame(monkeypatch)
     try:
-        frame.Show()
-        frame.show_page("Text to voice")
-        page = frame.pages["Text to voice"]
+        page = frame.job_window("Text to voice").page
         page.text.SetValue("the text the audio was made from")
         page.audio_path = Path("/tmp/speech.wav")
         page.audio_key = page._key()
@@ -238,10 +235,10 @@ def test_closing_the_main_window_names_the_job_that_is_running(monkeypatch):
     frame = _frame(monkeypatch)
     try:
         assert frame._running_job() == ""
-        frame.pages["Convert PDF"].busy = True
+        frame.job_window("Convert PDF").page.busy = True
         assert "conversion" in frame._running_job().lower()
-        frame.pages["Convert PDF"].busy = False
-        frame.pages["Text to voice"].generating = True
+        frame.job_window("Convert PDF").page.busy = False
+        frame.job_window("Text to voice").page.generating = True
         assert "audio" in frame._running_job().lower()
     finally:
         frame.shutdown()

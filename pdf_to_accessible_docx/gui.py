@@ -104,12 +104,12 @@ class MainFrame(wx.Frame):
             self.pages[page.name] = page
             page.Bind(wx.EVT_CHAR_HOOK, page.on_char_hook)
 
-        # One window per job, made once and reused, so the audio it is playing
-        # and the PDFs it has chosen survive a trip to the main window and back.
-        self.convert_window = JobWindow(self, ConvertPage, "Convert PDF")
-        self.speech_window = JobWindow(self, TtsPage, "Text to voice")
-        self.pages["Convert PDF"] = self.convert_window.page
-        self.pages["Text to voice"] = self.speech_window.page
+        # One window per job, made the first time it is asked for and reused
+        # after that, so the audio it is playing and the PDFs it has chosen
+        # survive a trip to the main window and back.  Made lazily because a
+        # job window is only ever opened from a main window that is on screen.
+        self.convert_window = None
+        self.speech_window = None
 
         self._build_accelerators()
         self.show_page("Home")
