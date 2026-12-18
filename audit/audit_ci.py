@@ -147,7 +147,6 @@ def junk(t):
 
 
 def fonts():
-    from PIL import ImageFont
     for pair in (("C:/Windows/Fonts/Nirmala.ttf", "C:/Windows/Fonts/NirmalaB.ttf"),
                  ("/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
                   "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf")):
