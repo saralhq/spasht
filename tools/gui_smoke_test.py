@@ -793,7 +793,7 @@ def phase_real_use(session, pdf_path, out_dir):
 
     # Escape on an input window with nothing to lose closes it at once.
     session.focus(back)
-    back.type_keys("{ESCAPE}", pause=0.05)
+    back.type_keys("{ESC}", pause=0.05)
     time.sleep(1.2)
     session.assert_that("Escape on an empty input window closes it, with no question",
                         "no Convert PDF window and no dialog",
@@ -808,7 +808,7 @@ def phase_real_use(session, pdf_path, out_dir):
     text = all_text(session)
     session.assert_that("F1 lists the shortcuts", "Ctrl+Enter is in the list",
                         "Ctrl+Enter" in text, text[:200])
-    window.type_keys("{ESCAPE}", pause=0.05)
+    window.type_keys("{ESC}", pause=0.05)
     page_title(session, "Spasht")
 
     # --- Settings -------------------------------------------------------------
@@ -840,7 +840,7 @@ def phase_real_use(session, pdf_path, out_dir):
                         "name, value, then the sentence",
                         "Speech speed. 1.00." in all_text(session, settings_window),
                         all_text(session, settings_window)[:300])
-    settings_window.type_keys("{ESCAPE}", pause=0.05)
+    settings_window.type_keys("{ESC}", pause=0.05)
     time.sleep(1.0)
     session.assert_that("Escape closes Settings and leaves the app usable",
                         "no Settings window, the main window enabled",
@@ -907,7 +907,7 @@ def phase_real_use(session, pdf_path, out_dir):
 
     # --- Escape asks before it discards: the one difference from AYDP ---------
     session.focus(speech)
-    speech.type_keys("{ESCAPE}", pause=0.05)
+    speech.type_keys("{ESC}", pause=0.05)
     question = session.wait_for_window(None, timeout=20, title_re=r"Discard this")
     session.dump(question, "discard-question")
     words = all_text(session, question)
@@ -925,7 +925,7 @@ def phase_real_use(session, pdf_path, out_dir):
                         all_text(session, speech)[:200])
 
     session.focus(speech)
-    speech.type_keys("{ESCAPE}", pause=0.05)
+    speech.type_keys("{ESC}", pause=0.05)
     question = session.wait_for_window(None, timeout=20, title_re=r"Discard this")
     discard = _press_question_button(session, question, ("Discard", "&Discard", "Yes"))
     session.assert_that("the question offers a way to throw it away", "a Discard button",
@@ -990,7 +990,7 @@ def phase_models(session):
         text = all_text(session, dialog)
         for label in ("What it is", "Space it takes", "Languages and jobs", "Licence"):
             session.assert_that("About says %r" % label, label, label in text, text[:200])
-        dialog.type_keys("{ESCAPE}", pause=0.05)
+        dialog.type_keys("{ESC}", pause=0.05)
         time.sleep(0.8)
         session.assert_that("Escape closes About", "no About window",
                             not any("about" in row["title"].lower()
@@ -1030,7 +1030,7 @@ def phase_whats_new(session):
     session.assert_that("the notes are readable without a network", "a body of text",
                         len(text) > 200, "%d characters" % len(text))
     session.dump(window, "whats-new")
-    window.type_keys("{ESCAPE}", pause=0.05)
+    window.type_keys("{ESC}", pause=0.05)
     page_title(session, "Download Models")
 
 
