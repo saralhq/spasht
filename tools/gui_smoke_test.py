@@ -976,6 +976,27 @@ def _press_question_button(session, window, labels):
     return None
 
 
+def give_keyboard(session, window):
+    """Bring the main window forward and put the keyboard in it.
+
+    set_focus alone is not enough on this desktop: once a job window has closed,
+    another process can hold the foreground and Windows refuses the request, so
+    the keys go nowhere.  A click on the window's own title bar is what a person
+    would do, and it presses no control.
+    """
+    try:
+        window.set_focus()
+        time.sleep(0.3)
+    except Exception:
+        pass
+    try:
+        width = window.rectangle().width()
+        window.click_input(coords=(max(20, width // 2), 12))
+    except Exception as exc:  # noqa: BLE001
+        print("  could not click the window's title bar: %s" % exc, flush=True)
+    time.sleep(0.4)
+
+
 def open_with_alt(session, window, key, title, tries=3):
     """Press Alt+<key> until the window title says that page is showing.
 
@@ -984,8 +1005,7 @@ def open_with_alt(session, window, key, title, tries=3):
     nowhere.  Pressing again is what a person would do.
     """
     for _ in range(tries):
-        session.focus(window)
-        time.sleep(0.4)
+        give_keyboard(session, window)
         window.type_keys("%" + key, pause=0.05)
         time.sleep(0.8)
         if title.lower() in (window.window_text() or "").lower():
@@ -1086,8 +1106,7 @@ def phase_whats_new(session):
     """Help, What's New: the notes for this version, read-only, and Back out."""
     window = session.window
     for _ in range(3):
-        session.focus(window)
-        time.sleep(0.4)
+        give_keyboard(session, window)
         window.type_keys("%h", pause=0.05)
         time.sleep(0.4)
         window.type_keys("n", pause=0.05)
@@ -1109,8 +1128,7 @@ def phase_whats_new(session):
 def phase_updates(session):
     """Help, Check for Updates: it always answers, whatever the answer is."""
     window = session.window
-    session.focus(window)
-    time.sleep(0.4)
+    give_keyboard(session, window)
     window.type_keys("%h", pause=0.05)
     time.sleep(0.4)
     window.type_keys("u", pause=0.05)
@@ -1127,7 +1145,7 @@ def phase_updates(session):
             # Nothing after half a minute: the menu may not have been open.
             # Ask once more, the way a person would.
             retried = True
-            session.focus(window)
+            give_keyboard(session, window)
             window.type_keys("%h", pause=0.05)
             time.sleep(0.4)
             window.type_keys("u", pause=0.05)
