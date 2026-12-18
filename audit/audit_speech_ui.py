@@ -78,10 +78,46 @@ def wav_facts(path):
         quiet = sum(1 for value in samples if abs(value) < 328) / float(len(samples))
         facts.update({"peak": round(peak, 4), "rms": round(total ** 0.5, 5),
                       "silent_fraction": round(quiet, 3),
+                      "median_pitch_hz": median_pitch(samples, rate),
                       "sha256_first_2s": hashlib.sha256(
                           samples[: rate * 2].tobytes()).hexdigest()[:16]})
     facts["sha256_file"] = hashlib.sha256(Path(path).read_bytes()).hexdigest()[:16]
     return facts
+
+
+def median_pitch(samples, rate):
+    """The middle pitch of the voiced parts of a clip, in hertz.
+
+    Byte differences prove nothing on their own: the model varies a little from
+    run to run.  Pitch is the thing a listener hears as one voice being a man
+    and another a woman, so it is the honest way to say two voices differ.
+    """
+    try:
+        import numpy as np
+    except Exception:
+        return None
+    data = np.asarray(samples, dtype=np.float32) / 32768.0
+    frame = max(256, int(rate * 0.04))
+    hop = max(128, int(rate * 0.02))
+    lowest, highest = int(rate / 400.0), int(rate / 70.0)
+    found = []
+    for start in range(0, max(1, len(data) - frame), hop):
+        chunk = data[start:start + frame]
+        if float(np.sqrt(np.mean(chunk ** 2))) < 0.02:
+            continue
+        chunk = chunk - chunk.mean()
+        corr = np.correlate(chunk, chunk, mode="full")[frame - 1:]
+        if corr[0] <= 0:
+            continue
+        window = corr[lowest:highest]
+        if window.size == 0:
+            continue
+        lag = int(np.argmax(window)) + lowest
+        if corr[lag] / corr[0] > 0.3:
+            found.append(rate / float(lag))
+    if not found:
+        return None
+    return round(float(np.median(found)), 1)
 
 
 def clip_verdict(facts, text):
@@ -706,6 +742,12 @@ def summary(report):
                  % report.get("same_voice_twice_is_identical"))
     lines.append("- voices that produced identical audio: %s"
                  % (report.get("voices_that_sound_identical") or "none"))
+    pitches = {}
+    for clip in report.get("clips", []):
+        value = (clip.get("wav") or {}).get("median_pitch_hz")
+        if value:
+            pitches.setdefault(clip["voice"], []).append(value)
+    lines.append("- pitch of each voice (Hz): %s" % (pitches or "could not be measured"))
     lines.append("- empty box: %s" % (report.get("empty_text") or {}).get("status"))
     second = report.get("second_press") or {}
     lines.append("- Generate pressed twice: %s (dialog %r)"
