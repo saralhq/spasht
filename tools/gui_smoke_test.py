@@ -865,6 +865,13 @@ def phase_real_use(session, pdf_path, out_dir):
                         not other_windows(session) and window.is_enabled(),
                         window_table(other_windows(session)) or "closed")
 
+    # The rest of the main window's pages, while the keyboard still belongs to
+    # the main window: after a job window has been closed the desktop can give
+    # the foreground to another process, and keys then go nowhere.
+    phase_models(session)
+    phase_whats_new(session)
+    phase_updates(session)
+
     # --- the Text to voice window --------------------------------------------
     session.focus(window)
     window.type_keys("%2", pause=0.05)
@@ -957,10 +964,6 @@ def phase_real_use(session, pdf_path, out_dir):
                         "no Text to voice window",
                         not visible_titled(session, "Text to voice"),
                         window_table(session.app_windows()) or "")
-
-    phase_models(session)
-    phase_whats_new(session)
-    phase_updates(session)
 
 
 def _press_question_button(session, window, labels):
