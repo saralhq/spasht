@@ -511,10 +511,24 @@ def walk_with_tab(session, expected=HOME_BUTTONS, presses=26):
     return seen
 
 
+# Windows the app's own controls make that are never a page or a dialog: a
+# tooltip, an input-method window, a combo box's drop list.  Counting one of
+# these as "a dialog is open" made this test fail while the app was behaving.
+NOT_A_WINDOW = ("tooltips_class32", "IME", "MSCTFIME", "ComboLBox", "WMP",
+                "GDI+ Hook", "wxTimerHiddenWindow", "wxDisplayHiddenWindow",
+                "ForegroundStaging")
+
+
 def other_windows(session):
     """The app's visible windows other than its main one: a dialog would be here."""
-    return [row for row in session.app_windows(only_visible=True)
-            if row["hwnd"] != session.main_hwnd]
+    rows = []
+    for row in session.app_windows(only_visible=True):
+        if row["hwnd"] == session.main_hwnd:
+            continue
+        if any(name.lower() in (row["class"] or "").lower() for name in NOT_A_WINDOW):
+            continue
+        rows.append(row)
+    return rows
 
 
 def visible_titled(session, title):
