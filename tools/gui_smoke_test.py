@@ -828,7 +828,11 @@ def phase_real_use(session, pdf_path, out_dir):
     # Down changes the category at once, with focus staying on the list.
     try:
         lists = list(settings_window.descendants(control_type="List"))
-        lists[0].click_input()
+        # Start from the first category, not from wherever a click landed: the
+        # click goes to the middle of the list, which is the last row.
+        lists[0].set_focus()
+        lists[0].type_keys("{HOME}", pause=0.05)
+        time.sleep(0.5)
         lists[0].type_keys("{DOWN}", pause=0.05)
         time.sleep(0.8)
     except Exception as exc:  # noqa: BLE001
