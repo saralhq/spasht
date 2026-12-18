@@ -48,6 +48,10 @@ LONG_TEXT = (
     "\u091c\u094d\u091e\u093e\u0928, \u0935\u093f\u091c\u094d\u091e\u093e\u0928 \u0914\u0930 \u0924\u0915\u0928\u0940\u0915 \u0924\u0940\u0928\u094b\u0902 \u0938\u093e\u0925 \u091a\u0932\u0924\u0947 \u0939\u0948\u0902\u0964 "
     "\u091c\u092c \u092c\u091a\u094d\u091a\u0947 \u0938\u094d\u0915\u0942\u0932 \u091b\u094b\u0921\u093c \u0926\u0947\u0924\u0947 \u0939\u0948\u0902 \u0924\u094b \u092a\u0930\u093f\u0935\u093e\u0930 \u0915\u0940 \u0938\u094d\u0925\u093f\u0924\u093f \u0914\u0930 \u0915\u0920\u093f\u0928 \u0939\u094b \u091c\u093e\u0924\u0940 \u0939\u0948\u0964")
 VOICES = ("Meera", "Kabeer", "Nisha")
+# The last one is the first one again: if the same voice twice gives the same
+# bytes, then two voices giving different bytes proves the voice is what
+# changed the sound, and not the model's own randomness.
+SEQUENCE = ("Meera", "Kabeer", "Nisha", "Meera")
 
 
 def say(message):
@@ -272,8 +276,33 @@ class App:
         return items
 
     def combo_value(self, combo):
+        for attempt in ("selected_text", "get_value", "window_text"):
+            try:
+                value = getattr(combo, attempt)()
+            except Exception:
+                continue
+            if value:
+                return value
         try:
-            return combo.window_text() or ""
+            legacy = combo.legacy_properties() or {}
+            if legacy.get("Value"):
+                return legacy["Value"]
+        except Exception:
+            pass
+        return ""
+
+    def settings_voice(self):
+        """The voice the app itself wrote down when the list was changed.
+
+        The window will not tell a reader what its combo box holds, but the app
+        saves the chosen name the moment it changes, so this is the app's own
+        record of what was picked.
+        """
+        from pdf_to_accessible_docx import paths
+
+        try:
+            data = json.loads(paths.settings_path().read_text(encoding="utf-8"))
+            return data.get("voice", "")
         except Exception:
             return ""
 
@@ -340,7 +369,29 @@ class App:
                 say("choosing it from the keyboard did not work either: %s" % other)
         after = self.combo_value(combos[0])
         return {"voice": name, "before": before, "after": after,
-                "chosen": name in after}
+                "saved_by_the_app": self.settings_voice(),
+                "chosen": name in after or self.settings_voice() == name}
+
+    def press_play(self, timeout=12):
+        """Press Play, and write down what the page says about the audio it holds."""
+        candidate = self.button("Play") or self.button("Pause")
+        if candidate is None:
+            return "the page has no Play button"
+        try:
+            candidate.click_input()
+        except Exception as exc:  # noqa: BLE001
+            return "Play could not be pressed: %s" % exc
+        deadline = time.time() + timeout
+        seen = []
+        while time.time() < deadline:
+            seen = self.texts()
+            for text in seen:
+                low = (text or "").lower()
+                if ("playing" in low or "cannot play audio" in low
+                        or "nothing is playing" in low or low.startswith("paused")):
+                    return text
+            time.sleep(0.4)
+        return "nothing was said after Play: %r" % [text for text in seen if text][-4:]
 
     def press_generate(self):
         candidate = self.button("Generate")
@@ -420,9 +471,13 @@ class App:
             self.log.close()
         except Exception:
             pass
+        text = self.log_path.read_text(encoding="utf-8", errors="replace")
+        lines = text.splitlines()
+        trace = [line for line in lines if "Traceback" in line or "Error" in line][-6:]
         return {"seconds_to_exit": ended, "exit_code": self.proc.returncode,
-                "traceback_in_log": "Traceback (most recent call last)" in
-                                    self.log_path.read_text(encoding="utf-8", errors="replace")}
+                "traceback_in_log": "Traceback (most recent call last)" in text,
+                "last_complaint": trace,
+                "log_tail": lines[-12:]}
 
 
 def write_settings(values):
@@ -466,8 +521,8 @@ def session_voices(report):
             report["empty_text"]["ok"] = False
 
         clips = []
-        for voice in VOICES:
-            clip = {"voice": voice}
+        for run, voice in enumerate(SEQUENCE, start=1):
+            clip = {"run": run, "voice": voice}
             clip["picked"] = app.pick_voice(voice)
             clip["text_set"] = app.set_text(TEXT)
             started = time.time()
@@ -477,30 +532,41 @@ def session_voices(report):
             clip["page_said"] = outcome["status"]
             clip["ok"] = outcome["ok"]
             wav = app.find_wav(started) if outcome["ok"] else None
+            if outcome["ok"] and run == 1:
+                clip["play_says"] = app.press_play()
             if wav is None:
                 clip["error"] = "no .wav was written to the app's own temp folder"
             else:
-                copy = OUT / "generate" / ("voice-%s.wav" % voice.lower())
+                copy = OUT / "generate" / ("run%d-%s.wav" % (run, voice.lower()))
                 copy.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(wav, copy)
                 clip["source_path"] = str(wav)
                 clip["wav"] = wav_facts(copy)
                 clip["verdict"] = clip_verdict(clip["wav"], TEXT)
                 clip["ok"] = outcome["ok"] and clip["verdict"]["ok"]
-            say("%s: %s, %ss, %s" % (voice, clip["page_said"], clip["seconds_to_audio"],
-                                     clip.get("wav", {}).get("seconds")))
+            say("run %d, %s (app saved %r): %s, %ss, %s"
+                % (run, voice, (clip["picked"] or {}).get("saved_by_the_app"),
+                   clip["page_said"], clip["seconds_to_audio"],
+                   clip.get("wav", {}).get("seconds")))
             clips.append(clip)
         report["clips"] = clips
 
-        # Two voices must not make the same sound.
+        # Is the same voice twice the same sound?  If it is, then two voices
+        # making different sounds proves the voice is what changed.
+        meera = [(clip.get("wav") or {}).get("sha256_first_2s") for clip in clips
+                 if clip["voice"] == "Meera" and clip.get("wav")]
+        report["same_voice_twice_is_identical"] = bool(len(meera) == 2 and meera[0] == meera[1])
+
         hashes = {}
         for clip in clips:
             value = (clip.get("wav") or {}).get("sha256_first_2s")
-            if value:
+            if value and clip["run"] <= len(VOICES):
                 hashes.setdefault(value, []).append(clip["voice"])
         report["voices_that_sound_identical"] = [names for names in hashes.values()
                                                  if len(names) > 1]
-        report["voices_with_audio"] = [clip["voice"] for clip in clips if clip.get("wav")]
+        report["voices_with_audio"] = sorted({clip["voice"] for clip in clips if clip.get("wav")})
+        report["voices_saved_by_the_app"] = [(clip.get("picked") or {}).get("saved_by_the_app")
+                                            for clip in clips]
 
         # Generate pressed twice: the second press is the save, not a new file.
         second = {}
@@ -540,8 +606,11 @@ def session_unknown_voice_and_close(report):
         section["window_title"] = app.open_tts()
         combos = app.combos()
         section["voice_shown"] = app.combo_value(combos[0]) if combos else ""
-        section["fell_back_to_a_real_voice"] = any(
-            name in section["voice_shown"] for name in VOICES)
+        section["voice_shown_readable"] = bool(section["voice_shown"])
+        section["settings_says"] = app.settings_voice()
+        section["fell_back_to_a_real_voice"] = (
+            any(name in section["voice_shown"] for name in VOICES)
+            if section["voice_shown_readable"] else "the window will not say")
         section["text_set"] = app.set_text(TEXT)
         started = time.time()
         section["pressed"] = app.press_generate()
@@ -622,15 +691,19 @@ def summary(report):
     lines = ["## Does Generate really write an audio file?", ""]
     for clip in report.get("clips", []):
         wav = clip.get("wav") or {}
-        lines.append("- **%s**: %s, %ss to audio, %s bytes, %ss, %s Hz, rms %s, peak %s, "
-                     "chars/s %s -> %s"
-                     % (clip["voice"], "audio written" if wav else "NO FILE",
+        lines.append("- **run %s, %s** (the app saved %r): %s, %ss to audio, %s bytes, %ss, "
+                     "%s Hz, peak %s, chars/s %s -> %s"
+                     % (clip.get("run"), clip["voice"],
+                        (clip.get("picked") or {}).get("saved_by_the_app"),
+                        "audio written" if wav else "NO FILE",
                         clip.get("seconds_to_audio"), wav.get("bytes"), wav.get("seconds"),
-                        wav.get("rate"), wav.get("rms"), wav.get("peak"),
+                        wav.get("rate"), wav.get("peak"),
                         (clip.get("verdict") or {}).get("characters_per_second"),
                         "OK" if clip.get("ok") else "PROBLEM: %s"
                         % "; ".join((clip.get("verdict") or {}).get("problems") or
                                     [clip.get("error", "failed")])))
+    lines.append("- the same voice twice gives the same bytes: %s"
+                 % report.get("same_voice_twice_is_identical"))
     lines.append("- voices that produced identical audio: %s"
                  % (report.get("voices_that_sound_identical") or "none"))
     lines.append("- empty box: %s" % (report.get("empty_text") or {}).get("status"))
@@ -639,7 +712,7 @@ def summary(report):
                  % ("a save dialog opened" if second.get("a_save_dialog_opened")
                     else "no save dialog", second.get("dialog_title")))
     unknown = report.get("unknown_voice_and_close") or {}
-    lines.append("- a saved voice the app does not know: shown as %r, %s"
+    lines.append("- a saved voice the app does not know: the page showed %r, and said %s"
                  % (unknown.get("voice_shown"), unknown.get("page_said")))
     lines.append("- window closed mid-generation: %s"
                  % (unknown.get("close") or {}))

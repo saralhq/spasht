@@ -88,15 +88,24 @@ def dirt(text, expected_all, audit):
     }
 
 
-def score(text, expected, audit):
-    """How close this page's text is to the expected lines it actually holds."""
+def score(text, expected, audit, single_page):
+    """How close this page's text is to the lines it was supposed to hold.
+
+    A one-page file can be scored against the whole file.  A page of a longer
+    file cannot: it holds only part of it, so it is scored against the expected
+    lines it actually contains, and the count of lines that were not found says
+    the rest.
+    """
     known = audit.norm(text)
     matched = [line for line in expected
                if audit.norm(line)[:20] and audit.norm(line)[:20] in known]
-    if not matched:
-        return {"matched": 0, "cer": None, "wer": None}
-    wanted = "\n".join(matched)
-    return {"matched": len(matched), "expected_total": len(expected),
+    if single_page:
+        wanted, scope = "\n".join(expected), "whole file"
+    else:
+        wanted, scope = "\n".join(matched), "lines this page holds"
+    if not wanted:
+        return {"matched": 0, "expected_total": len(expected), "cer": None, "wer": None}
+    return {"matched": len(matched), "expected_total": len(expected), "cer_scope": scope,
             "cer": round(audit.cer(wanted, text), 4),
             "wer": round(audit.wer(wanted, text), 4)}
 
@@ -106,6 +115,11 @@ def scan(pdf, expected, audit):
 
     engine = IndraEngine(threads=1, mode="auto", dpi=200)
     expected_all = "\n".join(expected or [])
+    try:
+        from pdf_to_accessible_docx.textlayer import page_count
+        single_page = page_count(pdf) == 1
+    except Exception:
+        single_page = True
     pages = []
     started = time.time()
     try:
@@ -125,7 +139,7 @@ def scan(pdf, expected, audit):
             }
             row.update(dirt(text, expected_all, audit))
             if expected:
-                row.update(score(text, expected, audit))
+                row.update(score(text, expected, audit, single_page))
             # The one combination the fix is about: a real text layer, judged
             # good, and read from the picture anyway.
             row["good_layer_ocrd_anyway"] = bool(
@@ -189,7 +203,7 @@ def commit():
 
 def table(report):
     lines = ["## Pages and the path each one took (%s, %s)" % (report["label"], report["commit"]), "",
-             "| file | page | path | layer chars | layer broken | chars out | matched | CER | junk | doubled spaces | not on page |",
+             "| file | page | path | layer chars | layer broken | chars out | lines found | CER (what it is measured against) | junk | doubled spaces | not on page |",
              "|---|---|---|---|---|---|---|---|---|---|---|"]
     for name, entry in report["files"].items():
         if entry.get("error"):
@@ -201,7 +215,8 @@ def table(report):
                          % (name, row["page"], row["path"], row["layer_chars"],
                             row["layer_verdict_broken"], row["chars"],
                             row.get("matched", "-"), row.get("expected_total", "-"),
-                            "%.2f%%" % (row["cer"] * 100) if row.get("cer") is not None else "-",
+                            ("%.2f%% (%s)" % (row["cer"] * 100, row.get("cer_scope", ""))
+                             if row.get("cer") is not None else "-"),
                             ",".join(row["junk"]) or "-", row["doubled_spaces"],
                             row["not_on_page_count"]))
     return "\n".join(lines)

@@ -13,6 +13,13 @@ name: audit-speech-ui-and-pages
 
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "which half to run"
+        required: false
+        default: both
+        type: choice
+        options: [both, speech, pages]
   push:
     branches:
       - audit/1.1-speech-ui-and-pages
@@ -23,6 +30,7 @@ permissions:
 jobs:
   speech-ui:
     name: press Generate on the real page
+    if: github.event.inputs.only != 'pages'
     runs-on: windows-latest
     timeout-minutes: 90
     env:
@@ -60,6 +68,7 @@ jobs:
 
   pages:
     name: every page, its path and its text, before and after
+    if: github.event.inputs.only != 'speech'
     runs-on: windows-latest
     timeout-minutes: 120
     env:
@@ -92,6 +101,7 @@ jobs:
         run: |
           set -e
           git worktree add ../before fb9fbec
+          mkdir -p ../before/audit
           cp audit/audit_pages.py ../before/audit/audit_pages.py
           mkdir -p ../before/audit/corpus
           cp -r audit/corpus/. ../before/audit/corpus/
