@@ -976,6 +976,26 @@ def _press_question_button(session, window, labels):
     return None
 
 
+def open_with_alt(session, window, key, title, tries=3):
+    """Press Alt+<key> until the window title says that page is showing.
+
+    The desktop sometimes takes a moment to give the main window the keyboard
+    back after a job window has closed, and a key pressed before that goes
+    nowhere.  Pressing again is what a person would do.
+    """
+    for _ in range(tries):
+        session.focus(window)
+        time.sleep(0.4)
+        window.type_keys("%" + key, pause=0.05)
+        time.sleep(0.8)
+        if title.lower() in (window.window_text() or "").lower():
+            session.record("the window title says which page is showing", title,
+                           window.window_text())
+            return
+    raise Failed("the window title never said %r; it says %r"
+                 % (title, window.window_text()))
+
+
 def select_row(list_control, index):
     """Select one row of a list, the way a screen reader's own selection works."""
     items = list_control.children(control_type="ListItem")
@@ -992,9 +1012,7 @@ def select_row(list_control, index):
 def phase_models(session):
     """The rows, their states, About, and which action each row offers."""
     window = session.window
-    session.focus(window)
-    window.type_keys("%3", pause=0.05)
-    page_title(session, "Download Models")
+    open_with_alt(session, window, "3", "Download Models")
     time.sleep(1.2)
     rows = list_items(session)
     print("  model rows: %r" % rows, flush=True)
@@ -1067,10 +1085,15 @@ def phase_models(session):
 def phase_whats_new(session):
     """Help, What's New: the notes for this version, read-only, and Back out."""
     window = session.window
-    session.focus(window)
-    window.type_keys("%h", pause=0.05)
-    time.sleep(0.4)
-    window.type_keys("n", pause=0.05)
+    for _ in range(3):
+        session.focus(window)
+        time.sleep(0.4)
+        window.type_keys("%h", pause=0.05)
+        time.sleep(0.4)
+        window.type_keys("n", pause=0.05)
+        time.sleep(0.8)
+        if "what's new" in (window.window_text() or "").lower():
+            break
     page_title(session, "What's New")
     time.sleep(0.8)
     text = all_text(session)
@@ -1087,10 +1110,12 @@ def phase_updates(session):
     """Help, Check for Updates: it always answers, whatever the answer is."""
     window = session.window
     session.focus(window)
+    time.sleep(0.4)
     window.type_keys("%h", pause=0.05)
     time.sleep(0.4)
     window.type_keys("u", pause=0.05)
     said = ""
+    retried = False
     deadline = time.time() + 90
     answers = ("latest version", "new version is available", "could not check for updates")
     while time.time() < deadline:
@@ -1098,6 +1123,14 @@ def phase_updates(session):
         said = all_text(session)
         if any(answer in said.lower() for answer in answers):
             break
+        if not retried and time.time() > deadline - 60:
+            # Nothing after half a minute: the menu may not have been open.
+            # Ask once more, the way a person would.
+            retried = True
+            session.focus(window)
+            window.type_keys("%h", pause=0.05)
+            time.sleep(0.4)
+            window.type_keys("u", pause=0.05)
         time.sleep(0.5)
     session.assert_that("checking for updates always says one of its three answers",
                         " or ".join(answers),
